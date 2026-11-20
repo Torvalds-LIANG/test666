@@ -1,0 +1,15 @@
+# 快速对比实验：3 个策略 × 4 种子 × 2 个场地
+# 用法：python -m lite3_arena tournament --config data/scenarios/quick_tournament.yaml
+# 说明：不写 params 时使用策略默认参数；参数名见 `python -m lite3_arena list strategies -v`
+strategies:
+  - {id: hold_center, display_name: 守中}
+  - {id: feint_bait, display_name: 佯攻诱骗}
+  - {id: pid_chaser, display_name: PID 追踪}
+arena_ids: [square_3m, lshape]
+seeds_per_pair: 4
+sensors: [realistic]
+rules: official_corrected
+spawn: symmetric
+seed_base: 1000
+max_workers: 0
+save_replays: false

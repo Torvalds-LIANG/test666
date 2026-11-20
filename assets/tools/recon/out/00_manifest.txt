@@ -1,0 +1,292 @@
+[outer] 59 members, open+scan in 0.0s
+              0  096352da4b152c68862429de7e1a3df022add87c0c255783f1885de7888cde2f
+              3  096352da4b152c68862429de7e1a3df022add87c0c255783f1885de7888cde2f/VERSION
+            482  096352da4b152c68862429de7e1a3df022add87c0c255783f1885de7888cde2f/json
+          1,536  096352da4b152c68862429de7e1a3df022add87c0c255783f1885de7888cde2f/layer.tar
+              0  129743fa111362ece04553147efd4dbbbb2ec1b6f94aa26f31fa4fe5500537cc
+              3  129743fa111362ece04553147efd4dbbbb2ec1b6f94aa26f31fa4fe5500537cc/VERSION
+            482  129743fa111362ece04553147efd4dbbbb2ec1b6f94aa26f31fa4fe5500537cc/json
+     27,603,968  129743fa111362ece04553147efd4dbbbb2ec1b6f94aa26f31fa4fe5500537cc/layer.tar
+              0  2496c2680fae237323c92ef6dda34bd5f5160ce922a25243e3a0b240d034ec0c
+              3  2496c2680fae237323c92ef6dda34bd5f5160ce922a25243e3a0b240d034ec0c/VERSION
+            482  2496c2680fae237323c92ef6dda34bd5f5160ce922a25243e3a0b240d034ec0c/json
+    251,033,600  2496c2680fae237323c92ef6dda34bd5f5160ce922a25243e3a0b240d034ec0c/layer.tar
+              0  262d2636e92d9c2116399473382b74a822436b94e24f2211a846c72661bc51ac
+              3  262d2636e92d9c2116399473382b74a822436b94e24f2211a846c72661bc51ac/VERSION
+            482  262d2636e92d9c2116399473382b74a822436b94e24f2211a846c72661bc51ac/json
+         20,480  262d2636e92d9c2116399473382b74a822436b94e24f2211a846c72661bc51ac/layer.tar
+              0  53b3b7d5b04a1e50d2388c5877d87033530e298598b6dd3413d482fccc0b4c24
+              3  53b3b7d5b04a1e50d2388c5877d87033530e298598b6dd3413d482fccc0b4c24/VERSION
+            482  53b3b7d5b04a1e50d2388c5877d87033530e298598b6dd3413d482fccc0b4c24/json
+         10,240  53b3b7d5b04a1e50d2388c5877d87033530e298598b6dd3413d482fccc0b4c24/layer.tar
+              0  6bfb0acee36d01f8b1d306acb92f5f26bd6297a5c7e23e07c8f06da12690643a
+              3  6bfb0acee36d01f8b1d306acb92f5f26bd6297a5c7e23e07c8f06da12690643a/VERSION
+            482  6bfb0acee36d01f8b1d306acb92f5f26bd6297a5c7e23e07c8f06da12690643a/json
+         30,720  6bfb0acee36d01f8b1d306acb92f5f26bd6297a5c7e23e07c8f06da12690643a/layer.tar
+              0  70986ca2487ee21a274cfa2aa709ad215dc71b5c15b7d55f57951d2f845486b2
+              3  70986ca2487ee21a274cfa2aa709ad215dc71b5c15b7d55f57951d2f845486b2/VERSION
+            482  70986ca2487ee21a274cfa2aa709ad215dc71b5c15b7d55f57951d2f845486b2/json
+      5,632,000  70986ca2487ee21a274cfa2aa709ad215dc71b5c15b7d55f57951d2f845486b2/layer.tar
+              0  77c5bc786305c68e04b95a9ab5675d24fb6405c4ec139ae2691e533fe9f85561
+              3  77c5bc786305c68e04b95a9ab5675d24fb6405c4ec139ae2691e533fe9f85561/VERSION
+            482  77c5bc786305c68e04b95a9ab5675d24fb6405c4ec139ae2691e533fe9f85561/json
+          1,024  77c5bc786305c68e04b95a9ab5675d24fb6405c4ec139ae2691e533fe9f85561/layer.tar
+              0  9fc304cfd812a9a486bce92c6282fbdb28861f3a337ad5a801e5a77f628fb24c
+              3  9fc304cfd812a9a486bce92c6282fbdb28861f3a337ad5a801e5a77f628fb24c/VERSION
+            406  9fc304cfd812a9a486bce92c6282fbdb28861f3a337ad5a801e5a77f628fb24c/json
+     80,420,352  9fc304cfd812a9a486bce92c6282fbdb28861f3a337ad5a801e5a77f628fb24c/layer.tar
+          5,991  a3801df526677b1b38d74eb1a571a15d56fc0251c31dd99f7d2579a25ac40a85.json
+              0  ba665145dd3d0c6acf4dcf69927de3b92a01f65f2e0fa04920c35f6992d2a942
+              3  ba665145dd3d0c6acf4dcf69927de3b92a01f65f2e0fa04920c35f6992d2a942/VERSION
+            482  ba665145dd3d0c6acf4dcf69927de3b92a01f65f2e0fa04920c35f6992d2a942/json
+        307,200  ba665145dd3d0c6acf4dcf69927de3b92a01f65f2e0fa04920c35f6992d2a942/layer.tar
+              0  c2fd827ce081dcc69bfe7b1d87c437671545b3a4051b7eec0ed619bbb7f4b1fc
+              3  c2fd827ce081dcc69bfe7b1d87c437671545b3a4051b7eec0ed619bbb7f4b1fc/VERSION
+            482  c2fd827ce081dcc69bfe7b1d87c437671545b3a4051b7eec0ed619bbb7f4b1fc/json
+    252,876,800  c2fd827ce081dcc69bfe7b1d87c437671545b3a4051b7eec0ed619bbb7f4b1fc/layer.tar
+              0  db5886a324b3ebf464393f93deffc427c7355b0865fafaa772032701c1713cce
+              3  db5886a324b3ebf464393f93deffc427c7355b0865fafaa772032701c1713cce/VERSION
+            482  db5886a324b3ebf464393f93deffc427c7355b0865fafaa772032701c1713cce/json
+  7,969,357,824  db5886a324b3ebf464393f93deffc427c7355b0865fafaa772032701c1713cce/layer.tar
+              0  f0484bda8bdedf9ca3efae8c7b8ffc1d7a302890ffdabfc8ef8cbb81f0333ece
+              3  f0484bda8bdedf9ca3efae8c7b8ffc1d7a302890ffdabfc8ef8cbb81f0333ece/VERSION
+          1,451  f0484bda8bdedf9ca3efae8c7b8ffc1d7a302890ffdabfc8ef8cbb81f0333ece/json
+         30,720  f0484bda8bdedf9ca3efae8c7b8ffc1d7a302890ffdabfc8ef8cbb81f0333ece/layer.tar
+              0  f63d542a37510a1ac043827335db6f95310e3bc2152f756e6c9255ea953b0eb7
+              3  f63d542a37510a1ac043827335db6f95310e3bc2152f756e6c9255ea953b0eb7/VERSION
+            482  f63d542a37510a1ac043827335db6f95310e3bc2152f756e6c9255ea953b0eb7/json
+        942,080  f63d542a37510a1ac043827335db6f95310e3bc2152f756e6c9255ea953b0eb7/layer.tar
+          1,243  manifest.json
+            129  repositories
+
+[manifest.json]
+[
+  {
+    "Config": "a3801df526677b1b38d74eb1a571a15d56fc0251c31dd99f7d2579a25ac40a85.json",
+    "RepoTags": [
+      "10.27.130.24:5000/other/game2-student-122090466:0.2.8"
+    ],
+    "Layers": [
+      "9fc304cfd812a9a486bce92c6282fbdb28861f3a337ad5a801e5a77f628fb24c/layer.tar",
+      "129743fa111362ece04553147efd4dbbbb2ec1b6f94aa26f31fa4fe5500537cc/layer.tar",
+      "db5886a324b3ebf464393f93deffc427c7355b0865fafaa772032701c1713cce/layer.tar",
+      "77c5bc786305c68e04b95a9ab5675d24fb6405c4ec139ae2691e533fe9f85561/layer.tar",
+      "096352da4b152c68862429de7e1a3df022add87c0c255783f1885de7888cde2f/layer.tar",
+      "2496c2680fae237323c92ef6dda34bd5f5160ce922a25243e3a0b240d034ec0c/layer.tar",
+      "c2fd827ce081dcc69bfe7b1d87c437671545b3a4051b7eec0ed619bbb7f4b1fc/layer.tar",
+      "262d2636e92d9c2116399473382b74a822436b94e24f2211a846c72661bc51ac/layer.tar",
+      "ba665145dd3d0c6acf4dcf69927de3b92a01f65f2e0fa04920c35f6992d2a942/layer.tar",
+      "6bfb0acee36d01f8b1d306acb92f5f26bd6297a5c7e23e07c8f06da12690643a/layer.tar",
+      "70986ca2487ee21a274cfa2aa709ad215dc71b5c15b7d55f57951d2f845486b2/layer.tar",
+      "f63d542a37510a1ac043827335db6f95310e3bc2152f756e6c9255ea953b0eb7/layer.tar",
+      "53b3b7d5b04a1e50d2388c5877d87033530e298598b6dd3413d482fccc0b4c24/layer.tar",
+      "f0484bda8bdedf9ca3efae8c7b8ffc1d7a302890ffdabfc8ef8cbb81f0333ece/layer.tar"
+    ]
+  }
+]
+
+[repositories]
+{"10.27.130.24:5000/other/game2-student-122090466":{"0.2.8":"f0484bda8bdedf9ca3efae8c7b8ffc1d7a302890ffdabfc8ef8cbb81f0333ece"}}
+
+
+[a3801df526677b1b38d74eb1a571a15d56fc0251c31dd99f7d2579a25ac40a85.json] keys: ['architecture', 'config', 'created', 'history', 'os', 'rootfs']
+{
+  "architecture": "amd64",
+  "config": {
+    "Env": [
+      "PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/opt/conda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "NVIDIA_VISIBLE_DEVICES=all",
+      "NVIDIA_DRIVER_CAPABILITIES=compute,utility",
+      "LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64",
+      "PYTORCH_VERSION=2.9.0",
+      "PYTHONPATH=/opt/game2/deps:/opt/game2",
+      "PYTHONDONTWRITEBYTECODE=1",
+      "PYTHONUNBUFFERED=1",
+      "OMP_NUM_THREADS=2",
+      "OPENBLAS_NUM_THREADS=1",
+      "MPLBACKEND=Agg",
+      "MPLCONFIGDIR=/tmp/game2-mpl"
+    ],
+    "Cmd": [
+      "bash"
+    ],
+    "WorkingDir": "/workspace",
+    "Labels": {
+      "com.nvidia.volumes.needed": "nvidia_driver",
+      "org.opencontainers.image.ref.name": "ubuntu",
+      "org.opencontainers.image.version": "22.04"
+    },
+    "User": "0",
+    "Entrypoint": [
+      "/usr/local/bin/game2-entrypoint"
+    ],
+    "ExposedPorts": {
+      "22/tcp": {}
+    }
+  },
+  "created": "2025-10-15T17:24:23.140855083Z",
+  "history": [
+    {
+      "created": "2025-10-01T07:05:07.412825606Z",
+      "created_by": "/bin/sh -c #(nop)  ARG RELEASE",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-01T07:05:07.443877636Z",
+      "created_by": "/bin/sh -c #(nop)  ARG LAUNCHPAD_BUILD_ARCH",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-01T07:05:07.476180507Z",
+      "created_by": "/bin/sh -c #(nop)  LABEL org.opencontainers.image.ref.name=ubuntu",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-01T07:05:07.507158046Z",
+      "created_by": "/bin/sh -c #(nop)  LABEL org.opencontainers.image.version=22.04",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-01T07:05:09.794236284Z",
+      "created_by": "/bin/sh -c #(nop) ADD file:32d41b6329e8f89fa4ac92ef97c04b7cfd5e90fb74e1509c3e27d7c91195b7c7 in / "
+    },
+    {
+      "created": "2025-10-01T07:05:10.246514057Z",
+      "created_by": "/bin/sh -c #(nop)  CMD [\"/bin/bash\"]",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:19:28.720006863Z",
+      "created_by": "ARG PYTORCH_VERSION=2.9.0",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:19:28.720006863Z",
+      "created_by": "ARG TRITON_VERSION=",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:19:28.720006863Z",
+      "created_by": "ARG TARGETPLATFORM=linux/amd64",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:19:28.720006863Z",
+      "created_by": "ARG CUDA_VERSION=12.8.1",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:19:28.720006863Z",
+      "created_by": "LABEL com.nvidia.volumes.needed=nvidia_driver",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:19:28.720006863Z",
+      "created_by": "RUN |4 PYTORCH_VERSION=2.9.0 TRITON_VERSION= TARGETPLATFORM=linux/amd64 CUDA_VERSION=12.8.1 /bin/sh -c apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends         ca-certificates         libjpeg-dev         libpng-dev         && rm -rf /var/lib/apt/lists/* # buildkit",
+      "comment": "buildkit.dockerfile.v0"
+    },
+    {
+      "created": "2025-10-15T17:24:22.527883465Z",
+      "created_by": "COPY /opt/conda /opt/conda # buildkit",
+      "comment": "buildkit.dockerfile.v0"
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "RUN |4 PYTORCH_VERSION=2.9.0 TRITON_VERSION= TARGETPLATFORM=linux/amd64 CUDA_VERSION=12.8.1 /bin/sh -c if test -n \"${TRITON_VERSION}\" -a \"${TARGETPLATFORM}\" != \"linux/arm64\"; then         DEBIAN_FRONTEND=noninteractive apt install -y --no-install-recommends gcc;         rm -rf /var/lib/apt/lists/*;     fi # buildkit",
+      "comment": "buildkit.dockerfile.v0"
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "ENV PATH=/opt/conda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "ENV NVIDIA_VISIBLE_DEVICES=all",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "ENV LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "ENV PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/opt/conda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:24:23.104080387Z",
+      "created_by": "ENV PYTORCH_VERSION=2.9.0",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2025-10-15T17:24:23.140855083Z",
+      "created_by": "WORKDIR /workspace",
+      "comment": "buildkit.dockerfile.v0"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    },
+    {
+      "created_by": "AIE1901 Game 2 student image"
+    }
+  ],
+  "os": "linux",
+  "rootfs": {
+    "type": "layers",
+    "diff_ids": [
+      "sha256:767e56ba346ae714b6e6b816baa839051145ed78cfa0e4524a86cc287b0c4b00",
+      "sha256:2c2dc8c7bc5f55872a7907bdbdb89ab43a2820b79327609a8da8b38a0c711f87",
+      "sha256:c3a55cace47470d67cee44fff736df0233050399712e8291521e9da9dd386736",
+      "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+      "sha256:22201fbb1a17de6c040fdcfef6e245c250b2f95d5ebf98d6a00f238122b38144",
+      "sha256:70a04239b79bb95de38126f08ea615f61295fc44c31c0b3ed3203b10232d8cc2",
+      "sha256:49e7471bca5e17a0bcafbefb3da2dcdfe779ad5b8914a09b21e223d8f1cf2a2b",
+      "sha256:53975e0a29ad2cb9444b7fc36601f24c6cad35ae0ee5e6eb257dda0a21298daf",
+      "sha256:5a91e4c78c29e4c13278384ae4c4b95fa23fe650b08a9d73b4416898ac703303",
+      "sha256:80a4492b3afb7f536beecef3745baef4398fe494a659200657984c2e40ebd7a4",
+      "sha256:7b89b0eb10df5a75af5d485c44ccf663f3d299a5b209911cb213c4b60c7f4d7b",
+      "sha256:1eccb40e78e065fca4ba9742e57dcbe8b8c733e42f81833f0273bc1c1da71239",
+      "sha256:42f3c69ea78388060b99610e7a61c1de067cb782dcac9dba470d0616132a2980",
+      "sha256:60ca7e8e43021fc0d202e255b75cde8e2b593a2818a54cd4f2b377c6b2f55278"
+    ]
+  }
+}

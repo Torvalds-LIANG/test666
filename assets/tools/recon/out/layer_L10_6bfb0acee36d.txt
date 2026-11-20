@@ -1,0 +1,3 @@
+       11258 b'0' opt/game2-harness/chat.py
+        3008 b'0' opt/game2-harness/web.py
+        4735 b'0' opt/game2/readme.md

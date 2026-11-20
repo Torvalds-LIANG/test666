@@ -1,0 +1,5 @@
+         146 b'0' usr/sbin/sshd
+      921288 b'0' usr/sbin/sshd.distrib
+         516 b'0' usr/local/bin/game2-entrypoint
+         209 b'0' var/lib/dpkg/diversions
+        5050 b'0' opt/game2/readme.md

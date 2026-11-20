@@ -1,0 +1,1850 @@
+
+
+########## PAGE 1 ##########
+ 
+ 
+绝影 Lite3 感知开发手册(beta) 
+ 
+V2.2.3   2025.05.06 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+########## PAGE 2 ##########
+DEEP Robotics 
+2 / 51 
+ 
+目录 
+1 感知系统  ............................................................................................................................................... 6 
+ 
+2 准备工作  ............................................................................................................................................... 7 
+ 
+2.1 远程登录 .................................................................................................................................... 7 
+ 
+2.1.1 连接 ................................................................................................................................. 7 
+ 
+2.1.2 故障排查  ....................................................................................................................... 8 
+ 
+2.2 通过 HDMI 连接感知主机 ....................................................................................................... 8 
+ 
+2.2.1 设置图形化界面自启动  .............................................................................................. 8 
+ 
+2.2.2 恢复 tty3 自启动  .......................................................................................................  10 
+ 
+3 ROS 版本查看与切换  .......................................................................................................................  11 
+ 
+4 深度相机  ............................................................................................................................................  12 
+ 
+4.1 相机驱动 .................................................................................................................................  12 
+ 
+4.2 相机测试 .................................................................................................................................  13 
+ 
+4.3 librealsense 二次开发  .........................................................................................................  13 
+ 
+4.4 Realsense-ROS1 二次开发  .................................................................................................  14 
+ 
+4.5 Realsense-ROS2 二次开发  .................................................................................................  14 
+ 
+5 运动通信功能包  ...............................................................................................................................  15 
+ 
+5.1 功能介绍 .................................................................................................................................  15 
+ 
+5.2 使用方法 .................................................................................................................................  16 
+ 
+5.2.1 ROS1  ............................................................................................................................  16 
+ 
+5.2.2 ROS2  ............................................................................................................................  18 
+ 
+5.3 程序结构说明  .......................................................................................................................  19 
+
+
+########## PAGE 3 ##########
+DEEP Robotics 
+3 / 51 
+ 
+5.3.1 ROS1  ............................................................................................................................  19 
+ 
+5.3.2 ROS2  ............................................................................................................................. 20 
+ 
+6 识别跟随功能包  ................................................................................................................................ 23 
+ 
+6.1 功能介绍 .................................................................................................................................. 23 
+ 
+6.2 使用方法 .................................................................................................................................. 24 
+ 
+6.3 二次开发说明  ........................................................................................................................ 24 
+ 
+7 基于激光雷达的建图定位导航避障(ROS1) ................................................................................... 26 
+ 
+7.1 建图（适用于 v3.1.04 及以后）  ......................................................................................... 26 
+ 
+7.1.1 功能介绍  ..................................................................................................................... 26 
+ 
+7.1.2 程序结构  ..................................................................................................................... 26 
+ 
+7.1.3 使用方法  ..................................................................................................................... 27 
+ 
+7.2 建图（适用于 v3.1.04 以前）  ............................................................................................ 32 
+ 
+7.2.1 功能介绍  ..................................................................................................................... 32 
+ 
+7.2.2 程序结构  ..................................................................................................................... 32 
+ 
+7.2.3 使用方法  ..................................................................................................................... 33 
+ 
+7.3 定位导航 .................................................................................................................................. 37 
+ 
+7.3.1 单目标点定位导航使用方法 ..................................................................................... 37 
+ 
+7.3.2 多目标点定位导航使用方法 ..................................................................................... 39 
+ 
+7.4 二次开发说明  ........................................................................................................................ 40 
+ 
+7.4.1  雷达驱动二次开发  .................................................................................................... 40 
+ 
+7.4.2 SLAM 建图二次开发 .................................................................................................... 40 
+ 
+7.4.3 定位导航二次开发  .................................................................................................... 41 
+
+
+########## PAGE 4 ##########
+DEEP Robotics 
+4 / 51 
+ 
+8 基于激光雷达的建图定位导航避障(ROS2) ................................................................................... 42 
+ 
+8.1 建图  ......................................................................................................................................... 42 
+ 
+8.1.1 功能介绍  ..................................................................................................................... 42 
+ 
+8.1.2 程序结构  ..................................................................................................................... 42 
+ 
+8.1.3 使用方法  ..................................................................................................................... 42 
+ 
+8.2 定位导航 .................................................................................................................................. 47 
+ 
+8.2.1 单目标点定位导航使用方法 ..................................................................................... 48 
+ 
+8.2.2 多目标点定位导航使用方法 ..................................................................................... 49 
+ 
+8.3 二次开发说明  ........................................................................................................................ 51 
+ 
+8.3.1  雷达驱动二次开发  .................................................................................................... 51 
+ 
+8.3.2 SLAM 建图二次开发 .................................................................................................... 51 
+ 
+8.3.3 定位导航二次开发  .................................................................................................... 51 
+
+
+########## PAGE 5 ##########
+DEEP Robotics 
+5 / 51 
+ 
+文档说明 
+本手册适用于需要通过绝影 Lite3 平台对感知算法进行探索、开发和验证，并且具备一定专
+业知识的用户。本手册适用于 Ubuntu20 的版本。 
+手册版本 
+更新说明 
+发布日期 
+V1.0.1 
+初版发布 
+2023/5/25 
+V1.0.2 
+修改和补充 
+2023/6/16 
+V1.1.1 
+升级 ubuntu20 
+2024/1/3 
+V1.1.2 
+升级至 Yolov8 
+2024/3/8 
+V1.1.3 
+完善建图导航跟随步骤细节 
+2024/4/11 
+V2.0.0 
+修正部分细节，适用 U20 
+2024/5/10 
+V2.0.1 
+修正部分细节 
+2024/5/15 
+V2.1.0 
+新增新版建图操作 
+2024/6/29 
+V2.1.1 
+新增虚拟桌面开关操作 
+2024/7/10 
+V2.2.1 
+新增 ROS2 
+2024/9/3 
+V2.2.2 
+新增建图前查看 ROS 版本注意事项；
+补充远程桌面使用说明； 
+补充修改地图名字和路径时的操作 
+2024/12/31 
+V2.2.3 
+更新激光版配图； 
+更新不同雷达的驱动启动方法； 
+更新二次开发的方法说明 
+2025/5/6 
+ 
+
+
+########## PAGE 6 ##########
+DEEP Robotics 
+6 /  51 
+ 
+1 感知系统 
+ 
+绝影 Lite3 专业版和激光版配备了感知主机 NVIDIA Jetson Xavier NX，并配有感知算法案例 
+,以便于用户进行二次开发。  各传感器之间的连接情况如图所示，运动主机和感知主机通过
+UDP 进行数据传输。 
+ 
+
+
+########## PAGE 7 ##########
+DEEP Robotics 
+7 / 51 
+ 
+2 准备工作 
+ 
+2.1 远程登录 
+ 
+【注意】如果在使用远程桌面前，已参考 2.2 节对 HDMI 连接进行了配置，需参照 2.2.2 节
+说明对配置进行恢复并重启机器狗，否则无法使用远程桌面。 
+ 
+2.1.1 连接 
+ 
+用户可通过 NoMachine 软件远程登录绝影 Lite3 感知主机桌面。方法如下： 
+1.  首先把开发主机连接到机器狗 WiFi； 
+2.  然后在开发主机上打开 NoMachine 软件，点击"New"/ "Add"新建连接； 
+a)  “ Protocol” 选项选择 “ NX” 
+b) “ Host” 栏目填写 “ 192.168.1.103” 
+c)  “Authentication”  选项选择 “Use password authentication” 
+d) “ Proxy” 选项不勾选 “Use custom proxy configuration for this session” 
+e)  其余选项保持默认 
+3.  完成后页面将出现一个新的远程图标，如下图所示； 
+ 
+
+
+########## PAGE 8 ##########
+DEEP Robotics 
+8 / 51 
+ 
+4.  点击图标，输入用户名  ysc 和密码 ’（英文单引号），即可进行远程连接。 
+ 
+【注意】连接后进行操作时，如果遇到锁屏界面，或者终端命令要求输入密码时，密码为 
+’（英文单引号）。 
+ 
+2.1.2 故障排查 
+ 
+1.  若输入密码 ’时显示密码错误，请尝试敲击一次 shift 按键切换英文输入法后，再输入’。 
+2.  若连接后远程桌面白屏，请点击 NoMachine 右上角的“Settings”，弹出设置页面后，
+选择左下角“Server Preferences”，再选择右上方“Updates”，点击“Check now”
+进行更新。更新完成后再次尝试远程连接。若输入密码后显示“session negotiation 
+failed”，则需要在本地电脑 SSH 登录进行修复： 
+ 
+1 
+2 
+3 
+4 
+5 
+ 
+ 
+ssh ysc@192.168.1.103          #密码是单引号 
+sudo su 
+cd /usr/NX/var/db/limits/ 
+ls                            #列出 limits 目录下的文件 
+rm xxxxx xxxxxx xxxxxx        #rm 为删除指令，xxxxxx 为目录下的各个文件名 
+若以上操作之后还是显示“session negotiation failed”，则再次进行以上操作，并使用
+sudo reboot 重启感知主机。 
+2.2 通过 HDMI 连接感知主机 
+ 
+绝影 Lite3 专业版/激光版支持通过背部 HDMI 口连接到感知主机桌面。感知主机开机时默认
+进入 tty3 终端，如需开机后自动进入图形化界面，需要进行相关设置。 
+2.2.1 设置图形化界面自启动 
+ 
+1.   首先使用 HDMI 线连接感知主机与显示器并将机器狗开机后，系统会进入开机界面，当
+系统出现“[   OK    ] Started Session 1 of user ysc.”后即为开机成功。 
+ 
+
+
+########## PAGE 9 ##########
+DEEP Robotics 
+9 / 51 
+ 
+【注意】若开机后未出现 NVIDIA 标识或“[    OK    ] Started Session 1 of user ysc.”，而
+是出现了“[    Failed    ] ”开头的字样，可能为感知模块硬件出现故障，请联系售后人
+员进行处理。 
+2.   开机成功后，使用 USB 接口连接键盘，按 Ctrl+Alt+F3 按键进入 tty3 终端。 
+ 
+3.   随后输入用户名 ysc 和密码 ’（英文单引号），进行登录。 
+ 
+4.   登录成功后（如上图所示），进入/usr/share/X11/xorg.conf.d 目录并将 xorg.conf 文件
+移至上一目录，具体操作如下： 
+1 
+2 
+ 
+ 
+cd /usr/share/X11/xorg.conf.d/ 
+sudo mv xorg.conf ..           #mv 为移动指令，将 xorg.conf 文件移至上一目录 
+并在“[sudo] password for ysc:”后输入密码 ’ （英文单引号）。 
+ 
+ 
+
+
+########## PAGE 10 ##########
+DEEP Robotics 
+10 /  51 
+ 
+5.   重启机器狗后，感知主机会自动进入图形化界面，如果未出现图形化界面，可能是因为 
+系统未清除之前配置的缓存，请再次重启机器狗。 
+ 
+2.2.2 恢复 tty3 自启动 
+ 
+将 xorg.conf 恢复至原路径并重启机器狗，即可恢复tty3 自启动。方法如下： 
+1.   开机成功进入图形化界面后，按 Alt+Ctrl+T 按键打开终端窗口，并输入以下内容： 
+ 
+1 
+2 
+ 
+ 
+cd /usr/share/X11/ 
+sudo mv xorg.conf xorg.conf.d/ #mv 为移动指令，将 xorg.conf 文件移至 xorg.conf.d/下 
+ 
+2.   输入密码 ’（英文单引号），进行文件移动。若移动失败，可能为 xorg.conf 文件不在“/ 
+usr/share/X11/”下，寻找 xorg.conf 文件的实际所在位置，并将其移动至目录“/usr/  
+share/X11/xorg.conf.d/”下。 
+ 
+3.   重启机器狗，即可恢复 tty3 自启动，开机后，感知主机将默认进入 tty3 终端。 
+
+
+########## PAGE 11 ##########
+DEEP Robotics 
+11 /  51 
+ 
+3 ROS 版本查看与切换 
+ 
+绝影 Lite3 从感知主机镜像 V3.2.1 版本开始同时支持 ROS1 和 ROS2。 
+ 
+【注意】用户可查看感知主机中的～/Desktop/version_log.txt 获取镜像版本信息。 
+1.  在终端执行以下命令，以查看当前使用的 ROS 版本： 
+ 
+1 
+2 
+ 
+ 
+cd /home/ysc/scripts 
+sudo ./print_ros_version.sh 
+2.  在终端执行以下命令，以切换至 ROS1 版本： 
+ 
+1 
+2 
+ 
+ 
+cd /home/ysc/scripts 
+sudo ./switch_ros_version.sh ros1 
+3.  在终端执行以下命令，以切换至 ROS2 版本： 
+ 
+1 
+2 
+ 
+ 
+cd /home/ysc/scripts 
+sudo ./switch_ros_version.sh ros2 
+ 
+ 
+4.  切换成功后，请重启机器狗。 
+ 
+【注意】请勿同时运行 ROS1 和 ROS2 版本程序，以免造成不必要的资源占用和报错。 
+ 
+
+
+########## PAGE 12 ##########
+DEEP Robotics 
+12 /  51 
+ 
+4 深度相机 
+ 
+绝影 Lite3 专业版和激光版配备了深度相机 Intel RealSense D435i。 
+ 
+4.1 相机驱动 
+ 
+绝影 Lite3 的感知主机上已经安装了相应的深度相机驱动程序 Intel RealSense SDK，用户可
+在终端输入以下命令行打开 Intel 官方提供的可视化程序： 
+1 
+ 
+ 
+realsense-viewer 
+ 
+点击 Info 按钮，可以看到更详细的参数信息，例如相机的固件版本、序列号等。 
+ 
+【注意】realsense-ros 包依赖 v2.50.0 版本的 librealsense 库，其对应的深度相机固件
+版本为 05.13.00.50。librealsense 库的版本在 realsense-viewer 软件标题处显示，固件
+版本在 Info 标签页的 Firmware Version 处显示。 
+展开 Stereo Module 或者 RGB Camera，可以配置相机的分辨率、帧数等参数并进行实时效
+果查看。 
+
+
+########## PAGE 13 ##########
+DEEP Robotics 
+13 /  51 
+4.2 相机测试 
+ 
+在使用相机驱动进行开发前，先检查深度相机是否正常连接： 
+1.  确认左侧栏目中已经显示 Intel RealSense D435i； 
+2.  点击 Stereo Module 和 RGB Camera 的 on/off 开关，若成功打开深度图和彩色图，说明
+深度相机正常连接。 
+ 
+ 
+4.3 librealsense 二次开发 
+ 
+librealsense 相关库基于 CUDA 进行编译，已安装至/usr/local/lib 和/usr/local/include
+下，若要进行相关二次开发可自行 include 对应头文件并链接对应库进行编译。 
+ 
+ 
+
+
+########## PAGE 14 ##########
+DEEP Robotics 
+14 /  51 
+ 
+realsense-ros 包位于/home/ysc/lite_cog/drivers/realsense_ws 目录下，相关功能可通过
+系统服务开启，对应命令行为：sudo systemctl start realsense，该命令将使用 
+/home/ysc/lite_cog/drivers/realsense_ws/src/realsense2_camera/launch 文件夹下的 
+dr_camera.launch 文件进行 realsense 相机的启动，若需要修改相机的启动参数，可自行修
+改该 launch 文件。 
+4.4 Realsense-ROS1 二次开发 
+ 
+ROS1 版本的 realsense-ros 包位于/home/ysc/lite_cog/drivers/realsense_ws 目录下，相
+关功能可通过系统服务开启关闭和查看状态，对应命令行为： 
+1 
+2 
+3 
+ 
+ 
+sudo systemctl start realsense 
+sudo systemctl stop realsense  
+sudo systemctl status realsense 
+命令将使用~/lite_cog/drivers/realsense_ws/src/realsense2_camera/launch 文件夹下的  
+dr_camera.launch 文件进行 realsense 相机的启动，若需要修改相机的启动参数，可自行修
+改该 launch 文件。 
+4.5 Realsense-ROS2 二次开发 
+ 
+ROS2 版本的 realsense-ros 包位于/home/ysc/lite_cog_ros2/driver/realsense_ws 目录
+下，相关功能可通过系统服务开启关闭和查看状态，对应命令行为： 
+1 
+2 
+3 
+ 
+ 
+sudo systemctl start realsense_ros2 
+sudo systemctl stop realsense_ros2  
+sudo systemctl status realsense_ros2 
+命令将使用~/lite_cog_ros2/drivers/realsense_ws/src/realsense2_camera/launch 文件夹
+下的 dr_camera_launch.py 文件进行 realsense 相机的启动，若需要修改相机的启动参数，
+可自行修改该 launch.py 文件。 
+
+
+########## PAGE 15 ##########
+DEEP Robotics 
+15 /  51 
+ 
+5 运动通信功能包 
+ 
+5.1 功能介绍 
+ 
+本案例实现了 ROS 与 UDP 消息的功能转换。 
+绝影 Lite3 的运动主机与感知主机之间、感知主机与手柄 APP 之间的数据传输均采用 UDP 
+协议，通过本案例提供的 message_ transformer_ cpp 软件包，可实现： 
+1.  将运动主机上报的 UDP 消息转换为 ROS 话题进行发布，将感知主机下发的运动控制指令
+使用 UDP 发送给运动主机； 
+2.  接收 APP 发送的控制指令，以开启和关闭感知主机上的 AI 功能。 
+其提供的 ROS 通信接口： 
+发布话题: 运动主机向感知主机传输数据 
+ 
+订阅话题: 感知主机向运动主机传输数据 
+ 
+ 
+速度指令：         /cmd_vel       (geometry_msgs::Twist) 
+腿部里程计：       /leg_odom      (nav_msgs::Odometry) 
+IMU 数据：         /imu/data      (sensor_msgs::Imu) 
+关节数据：         /joint_states   (sensor_msgs::JointState) 
+
+
+########## PAGE 16 ##########
+DEEP Robotics 
+16 /  51 
+5.2 使用方法 
+ 
+5.2.1 ROS1 
+ 
+1.   打开一个新的终端执行以下命令，以查看通信功能运行状态： 
+ 
+1 
+ 
+ 
+sudo systemctl status transfer 
+ 
+a)  若状态显示为 active，则可直接使用通信功能； 
+b) 若状态显示为 inactive，则需要执行以下命令行启动通信功能： 
+ 
+1 
+ 
+ 
+sudo systemctl start transfer 
+c)  如需关闭通信功能，则在终端中输入： 
+ 
+d)  如需查看通信功能运行日志，则在终端中输入： 
+ 
+2.  打开一个新的终端，使用 ROS 中的 rostopic 命令查看机器狗状态信息： 
+ 
+1 
+2 
+ 
+ 
+rostopic info xxxxxx 
+rostopic echo xxxxxx    # xxxxxx 指的是具体话题名称，可在自己的代码中订阅话题进行二次开发 
+3.  使用/cmd_vel 话题向运动主机下发速度指令，话题消息类型 geometry_msgs/Twist 定
+义如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+ 
+geometry_msgs/Vector3 
+float64 x 
+float64 y 
+float64 z 
+geometry_msgs/Vector3 
+float64 x 
+float64 y 
+float64 z 
+ 
+linear  # 线速度(m/s) 
+# 前向速度，向前为正 
+# 侧向速度，向左为正 
+# 无效参数 
+angular # 角速度(rad/s) 
+# 无效参数 
+# 无效参数 
+# 转向角速度，左转为正 
+1  journalctl -fu transfer 
+1  sudo systemctl stop transfer 
+
+
+########## PAGE 17 ##########
+DEEP Robotics 
+17 /  51 
+ 
+a)  用户可在基于 ROS 编译的 C++和 Python 程序中发布该话题(ROS 基础的学习请参 
+考http://wiki.ros.org/ROS/Tutorials)，也可以打开一个终端，输入命令发布进行调
+试，请先输入： 
+1 
+ 
+ 
+rostopic pub /cmd_vel geometry_msgs/Twist 
+b)  输入完先不运行，在语句后面加一个空格，再按 Tab 键，就会自动补充当前消息类型
+的内容，具体如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+ 
+ 
+rostopic pub /cmd_vel geometry_msgs/Twist "linear: 
+x: 0.0 
+y: 0.0 
+z: 0.0 
+angular: 
+x: 0.0 
+y: 0.0 
+z: 0.0 
+" 
+c)  使用键盘上的向左/向右方向键移动光标修改速度值，然后在  geometry_msgs/Twist
+之后加入   -r 10 规定发布频率(即每秒发布 10 次)，输入完毕后终端内容如下所示: 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+ 
+ 
+rostopic pub /cmd_vel geometry_msgs/Twist -r 10 "linear: 
+x: 0.2 
+y: 0.1 
+z: 0.0 
+angular: 
+x: 0.0 
+y: 0.0 
+z: 0.3 
+" 
+d)  运行命令，即可发布话题。 
+e)  传输程序会订阅该话题，并将其转为 UDP 指令消息发给运动主机。 
+f)  传输程正常开启后，使机器狗起立，并启动 APP 设置页中的自主模式，机器狗即可按
+照如上速度行动。 
+ 
+【注意】请在空旷处调试以防对人或物品造成损伤，遇到紧急情况，及时按下软急停 
+,或关闭自主模式。 
+ 
+
+
+########## PAGE 18 ##########
+DEEP Robotics 
+18 /  51 
+ 
+5.2.2 ROS2 
+ 
+1.   从桌面打开一个新的终端执行以下命令，以查看通信功能运行状态： 
+ 
+ 
+a)   若状态显示为 active，则可直接使用通信功能； 
+b)   若状态显示为 inactive，则需要执行以下命令行启动通信功能： 
+ 
+c)   如需关闭通信功能，则在终端中输入： 
+ 
+1 
+ 
+ 
+sudo systemctl stop transfer_ros2 
+d)   如需查看通信功能运行日志，则在终端中输入： 
+ 
+1 
+ 
+ 
+journalctl -fu transfer_ros2 
+2.   打开一个新的终端，使用 ROS 中的 ros2 topic 命令查看机器狗状态信息： 
+ 
+1 
+2 
+ 
+ 
+ros2 topic info xxxxxx 
+ros2 topic echo xxxxxx    # xxxxxx 指的是具体话题名称，可在自己的代码中订阅话题进行二次开发 
+3.   使用/cmd_vel 话题向运动主机下发速度指令，话题消息类型
+geometry_msgs/msg/Twist 定义如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+ 
+ 
+geometry_msgs/msg/Vector3 linear  # 线速度(m/s) 
+float64 x                      # 前向速度，向前为正 
+float64 y                      # 侧向速度，向左为正 
+float64 z                      # 无效参数 
+geometry_msgs/msg/Vector3 angular # 角速度(rad/s) 
+float64 x                      # 无效参数 
+float64 y                      # 无效参数 
+float64 z                      # 转向角速度，左转为正 
+ 
+1  sudo systemctl start transfer_ros2 
+1  sudo systemctl status transfer_ros2 
+
+
+########## PAGE 19 ##########
+DEEP Robotics 
+19 /  51 
+ 
+a)   用户可在基于 ROS2 编译的 C++和 Python 程序中发布该话题(ROS 基础的学习请参
+考https://docs.ros.org/en/foxy/Tutorials.html)，也可以打开一个终端，输入命令
+发布进行调试，请输入： 
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.2, y: 0.0, z: 
+0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}" 
+b)   运行命令，即可发布话题。 
+c)   传输程序会订阅该话题，并将其转为 UDP 指令消息发给运动主机。 
+d)   传输程正常开启后，使机器狗起立，并启动 APP 设置页中的自主模式，机器狗即可
+按照如上速度行动。 
+ 
+【注意】请在空旷处调试以防对人或物品造成损伤，遇到紧急情况，及时按下软急停 
+,或关闭自主模式。 
+ 
+5.3 程序结构说明 
+ 
+5.3.1 ROS1 
+/home/ysc/lite_cog/transfer/src 
+├── CMakeLists.txt 
+└── message_transformer 
+ 
+├── CMakeLists.txt 
+├── include 
+│ 
+├── protocol.h 
+│ 
+└── sensor_logger.h 
+├── launch 
+│ 
+└── message_transformer.launch
+├── msg 
+│ 
+├── SimpleCMD.msg 
+│ 
+└── ComplexCMD.msg 
+├── package.xml 
+└── src 
+├── nx2app.cpp 
+├── qnx2ros.cpp 
+├── ros2qnx.cpp 
+└── sensor_checker.cpp 
+ 
+1 
+
+
+########## PAGE 20 ##########
+DEEP Robotics 
+20 / 51 
+ 
+1.   nx2app.cpp 主要用于感知主机与手柄 APP 之间进行 UDP 通信，APP 下发指令到感知主
+机，该程序根据收到的命令执行相应的操作。手柄与感知主机之间通信所用的指令结构体
+如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+ 
+ 
+class SimpleCMD{ 
+public: 
+int32_t cmd_code; 
+int32_t cmd_value; 
+int32_t type; 
+}; 
+2.  qnx2ros.cpp 用于接收运动主机上报的数据，并将其转化为 ROS 话题，供其他功能包调
+用，发布的话题如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+ 
+ 
+leg_odom_pub_ = nh.advertise<geometry_msgs::PoseWithCovarianceStamped>("leg_odom", 1); 
+leg_odom_pub2_ = nh.advertise<nav_msgs::Odometry>("leg_odom2", 1); 
+joint_state_pub_ = nh.advertise<sensor_msgs::JointState>("joint_states", 1); 
+imu_pub_ = nh.advertise<sensor_msgs::Imu>("/imu/data", 1); 
+handle_pub_ = nh.advertise<geometry_msgs::Twist>("/handle_state", 1); 
+ultrasound_pub_ = nh.advertise<std_msgs::Float64>("/us_publisher/ultrasound_distance", 
+1); 
+3.   ros2qnx.cpp 订阅其他功能包节点发布的话题，转化为 UDP 数据报下发给运动主机，订
+阅的话题如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+ 
+ 
+ros::Subscriber vel_sub = nh.subscribe("cmd_vel", 1, &ROS2QNX::CmdVelCallback, &ros2qnx); 
+ros::Subscriber vel_sub2 = nh.subscribe("cmd_vel_corrected", 1, &ROS2QNX::CmdVelCallback, 
+&ros2qnx); 
+ros::Subscriber simplecmd_sub = nh.subscribe("simple_cmd", 1, 
+&ROS2QNX::SimpleCMDCallback, &ros2qnx); 
+ros::Subscriber complexcmd_sub = nh.subscribe("complex_cmd", 1, 
+&ROS2QNX::ComplexCMDCallback, &ros2qnx); 
+ 
+5.3.2 ROS2 
+ 
+ysc@lite:~/lite_cog_ros2/transfer/src$ tree . 
+卜── transfer 
+│   ├── CMakeLists.txt 
+│   ├── include 
+│    │   └── protocol.hpp 
+│   ├── launch 
+│   │   └── transfer_launch.py 
+
+
+########## PAGE 21 ##########
+DEEP Robotics 
+21 / 51 
+ 
+1.    Jetson2App.cpp 主要用于感知主机与手柄 APP 之间进行 UDP 通信，APP 下发指令到
+感知主机，该程序根据收到的命令执行相应的操作。手柄与感知主机之间通信所用的指
+令结构体如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+ 
+ 
+class SimpleCMD{ 
+public: 
+int32_t cmd_code; 
+int32_t cmd_value; 
+int32_t type; 
+}; 
+2.    Jetson2Motion.cpp 中包含  MotionReceiver 和 MotionSender 两个类。其中 
+MotionReceiver 用于接收运动主机上报的数据，并将其转化为 ROS 话题，供其他功能
+包调用，发布的话题如下： 
+1 
+ 
+2 
+3 
+4 
+5 
+6 
+ 
+ 
+leg_odom_pub_ = 
+create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>("leg_odom", 10); 
+leg_odom_pub2_ = create_publisher<nav_msgs::msg::Odometry>("leg_odom2", 10); 
+joint_state_pub_ = create_publisher<sensor_msgs::msg::JointState>("joint_states", 10); 
+imu_pub_ = create_publisher<sensor_msgs::msg::Imu>("/imu/data", 10); 
+handle_pub_ = create_publisher<geometry_msgs::msg::Twist>("/handle_state", 10); 
+ultrasound_pub_ = 
+create_publisher<std_msgs::msg::Float64>("/us_publisher/ultrasound_distance", 10); 
+MotionSender 订阅其他功能包节点发布的话题，转化为 UDP 数据报下发给运动主机，
+订阅的话题如下： 
+1 
+2 
+ 
+cmd_vel_sub_ = create_subscription<geometry_msgs::msg::Twist>( 
+"cmd_vel", 10, 
+ 
+│    ├── package.xml 
+│   └── src 
+│       ├── Jetson2App.cpp 
+│        ├── Jetson2Motion.cpp 
+│        ├── SensorChecker.cpp 
+│        └── SensorsLogger.hpp 
+L── transfer_interfaces 
+├── CMakeLists.txt 
+├── msg 
+│   ├── MotionComplexCMD.msg 
+│   └── MotionSimpleCMD.msg 
+└── package.xml 
+
+
+########## PAGE 22 ##########
+DEEP Robotics 
+22 / 51 
+ 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+10 
+11 
+12 
+ 
+ 
+std::bind(&MotionSender::CmdVelCallback, this, std::placeholders::_1)); 
+cmd_vel_corrected_sub_ = create_subscription<geometry_msgs::msg::Twist>( 
+"cmd_vel_corrected", 10, 
+std::bind(&MotionSender::CmdVelCallback, this, std::placeholders::_1)); 
+simplecmd_sub = create_subscription<transfer_interfaces::msg::MotionSimpleCMD>( 
+"simple_cmd", 10, 
+std::bind(&MotionSender::SimpleCMDCallback, this, std::placeholders::_1)); 
+complexcmd_sub = create_subscription<transfer_interfaces::msg::MotionComplexCMD>( 
+"complex_cmd", 10, 
+std::bind(&MotionSender::ComplexCMDCallback, this, std::placeholders::_1)); 
+ 
+
+
+########## PAGE 23 ##########
+DEEP Robotics 
+23 / 51 
+ 
+6 识别跟随功能包 
+ 
+6.1 功能介绍 
+ 
+本案例基于 DeepStream、Yolov8 和 TensorRT 进行相机视频流获取、人体识别和目标追踪 
+,计算目标位置并下发给控制模块，实现了机器狗的人体自动识别跟随功能。基于 
+DeepStream 硬解码获取 h264 编码的 720p 分辨率 rtsp 视频流 ，使用 TensorRT 加速 
+Yolov8 人体识别模型以识别开阔的场景中的人，最终识别帧率能达到 20fps 左右，追踪帧率
+能达到 10fps 左右。 
+本案例提供的识别跟随功能分为识别和跟踪两部分： 
+1.  识别算法通过深度学习的神经网络进行视觉识别，找到画面中的人体位置。当在画面中出
+现多个人体时，首先识别出画面中的所有人体，然后对每一帧视频中识别出的人体基于深
+度学习提取特征，并进行逐一比对，以确定前后帧中同一个人的轨迹。 
+2.  跟踪算法允许用户自主选择画面中想要跟随的目标，并能实时锁定目标，持续跟踪。根据
+视觉识别算法得到的人和机器狗之间大致的角度（方位）、距离等信息，机器狗能够实时
+判断人狗方位，作出相应的响应（平移、 转向），还能根据被追踪者与狗之间的距离实时
+调整速度： 
+a)   Too close： 当目标过近时，机器狗将停止前进，防止撞人。 
+b)   Close： 当目标较近时，机器狗将实时动态调整前进速度，以接近目标。 
+c)   Far： 当目标较远时，机器狗将以最大速度前进，进行跟随。 
+本案例中使用的 yolov8 和 sdk_hub 代码来源https://github.com/ultralytics/ultralytics
+和https://github.com/ultralytics/hub-sdk，互联网 Yolov8 的学习资料众多，用户可自行
+搜索学习。 
+
+
+########## PAGE 24 ##########
+DEEP Robotics 
+24 / 51 
+6.2 使用方法 
+ 
+【注意】功能开启时需要进行 rtsp 视频流硬件解码和深度学习推理环境的初始化，耗时大
+概 40s 左右，请耐心等待，如果长时间未能开启，请使用手柄连接机器狗检查视频流是否
+正常工作。 
+1.  打开一个终端输入以下命令，以启动跟随程序： 
+ 
+1 
+2 
+3 
+ 
+ 
+cd /home/ysc/lite_cog/track/src   #ROS1 
+cd /home/ysc/lite_cog_ros2/track/src   #ROS2 
+python3 run_tracker.py 
+2.  使用 APP 使机器狗起立并启动自主模式。 
+3.  当画面中出现人时，系统会为识别到的所有人物分配数字编号，并显示在画面上，用键盘 
+输入需要跟随的人物的编号，按回车锁定对象。 
+ 
+【注意】请始终保持演示窗口为前置状态，确保按键输入是在演示窗口界面进行。 
+4.  随后机器狗将对目标进行追踪、识别。 
+5.  跟随期间或目标丢失显示“Miss Object” 时可以按回车进行重置。 
+6.  在终端中按下 CTRL+C 键结束程序。 
+ 
+6.3 二次开发说明 
+ 
+本案例提供了两个不同版本的  people_ tracking 功能包，分别放置在  ~/lite_cog/track  和
+~/lite_cog_ros2/track 工作空间中。二者的唯一区别在于 /src/RobotController 文件夹下
+的  RobotController.py 文件中的  kUseRos1Transfer = True 行，该行用于指定消息传输
+的 ROS 版本。当值为  True  时，使用  ROS1  进行消息发送；当值为  False  时，则使用 
+ROS2。 
+people_ tracking 功能包的结构如下所示： 
+ 
+people_tracking 
+├── model 
+│   ├── export_engine.sh  
+│   ├── yolov8n_amd.engine 
+
+
+########## PAGE 25 ##########
+DEEP Robotics 
+25 / 51 
+ 
+1.    run_ tracker.py 为人体跟随功能主程序。 
+2.    GStreamerWrapper 是基于 DeepStream 的 GStreamer 硬件解码器，用于获取 RTSP
+视频流。 
+3.   RobotController.py 的主要运行逻辑体现在其 Run()函数中，用于对从视频流中获取的
+图像进行人体识别，而后将识别结果用于发送运动指令和图像画面交互控件绘制。 
+4.    ultralytics 下是开源的 Yolov8 程序包，用于对从视频流中获取的图像帧进行推理并进行
+跟踪，是 RobotController 下 YoloWrapper 的运行依赖。 ultralytics/cfg 文件夹是 
+Yolov8 各种配置文件的存放地址，各配置文件已有较完善的注释。 
+5.    sdk_ hub 下是开源的 sdk_hub 程序包，是 Yolov8 程序包的运行依赖。 
+│   ├── yolov8n_arm.engine 
+│   ├── yolov8n.onnx 
+│   └── yolov8n.pt 
+└── src 
+├── GStreamerWrapper 
+│   └── GStreamerWrapper.py 
+├── hub_sdk 
+├── RobotController 
+│   ├── FpsCounter 
+│   │   └── FpsCounter.py 
+│   ├── RobotController.py 
+│   ├── ROSTransfer 
+│   │   ├── ROS1Transfer.py 
+│   │   ├── ROS2Transfer.py 
+│   │   └── TransferConstants.py 
+│   └── YoloWrapper 
+│      ├── CocoTypeId.py 
+│      └── YoloWrapper.py 
+├── run_tracker.py 
+├── test 
+│   ├── pull.py 
+│   ├── pull.sh 
+│   └── yolov8.py 
+└── ultralytics 
+
+
+########## PAGE 26 ##########
+DEEP Robotics 
+26 / 51 
+ 
+7 基于激光雷达的建图定位导航避障(ROS1) 
+ 
+【注意】本节说明适用于 ROS1，使用前请参考“3 ROS 版本查看与切换”对 ROS 版本进行
+确认。 
+本案例使用激光雷达、感知主机实现了机器狗的建图（室内、室外场景） &定位导航功能。 
+机器狗能实现在线 3D 建图和实时定位，在已有地图进行纯定位时，通过融合 IMU 实现了高
+速旋转、摔倒不丢失定位的性能，并使用 move_ base 功能包实现了基于地图的导航。 
+【注意】开始建图前，请查看～/Desktop/version_log.txt，若版本为 v3.1.04 或更新版
+本，请参考 7.1 进行建图；若版本低于 v3.1.04，请参考 7.2 进行建图。 
+ 
+7.1 建图（适用于 v3.1.04 及以后） 
+ 
+7.1.1 功能介绍 
+ 
+本案例使用高翔博士团队在 github 上开源的SLAM 建图方案。建图的主要操作流程和数据流
+图如下所示： 
+ 
+ 
+7.1.2 程序结构 
+ 
+该建图包位于~/lite_cog/slam/src 路径下，包含 faster-lio、pcd_ 2_gridmap、 
+map_ server 三个功能包。其中 faster-lio 功能包负责构建三维点云地图（ .pcd）， 
+pcd_ 2_gridmap 功能包负责将三维点云地图（.pcd）转为栅格地图（.pgm）并发布， 
+map_ server 功能包负责保存栅格地图（ .pgm）。 
+
+
+########## PAGE 27 ##########
+DEEP Robotics 
+27 / 51 
+7.1.3 使用方法 
+ 
+【注意】开始建图前，请检查/home/ysc/lite_cog/system/map 文件夹中是否存在以前建
+立的地图，如有，可移动到其他文件夹，以避免覆盖。 
+【注意】由于建图需要占用较多的计算资源，所以请先在 APP 上关闭所有感知功能。 
+1.  打开终端输入以下启动对应的激光雷达驱动： 
+ 
+1 
+2 
+3 
+4 
+ 
+cd /home/ysc/lite_cog/system/scripts/lidar 
+ 
+./start_lslidar.sh 
+./start_livox.sh   
+./start_rslidar.sh 
+#如果是 Leishen 雷达，请运行该脚本 
+#如果是 Livox 雷达，请运行该脚本 
+#如果是 Robosense 雷达，请运行该脚本
+ 
+若雷达节点启动失败，可使用以下命令检查雷达与感知主机是否建立通信连接： 
+ 
+ping 
+ 
+ 
+192.168.1.201 
+ 
+【注意】建图过程中应保持该终端开启。 
+ 
+2.  启动点云建图程序： 
+a)   启动建图程序的脚本 start_slam.sh 位于/home/ysc/lite_cog/system/scripts/slam
+路径下，脚本内容如下： 
+1   #!/bin/sh 
+2 
+3   # 开启建图程序 
+4   gnome-terminal -x bash -c "source /home/ysc/lite_cog/slam/devel/setup.bash; 
+5   roslaunch faster_lio mapping_c16.launch; read -p 'Press any key to exit...'" 
+6 
+7   # 开启生成 grid_map 终端 
+1 
+
+
+########## PAGE 28 ##########
+DEEP Robotics 
+28 / 51 
+ 
+8 
+9 
+10 
+11 
+12 
+13 
+ 
+ 
+gnome-terminal -x bash -c "bash /home/ysc/lite_cog/system/scripts/slam/gridmap.sh; 
+read -p 'Press any key to exit... '" 
+ 
+# 开启保存地图终端 
+gnome-terminal -x bash -c "bash 
+/home/ysc/lite_cog/system/scripts/slam/save_map.sh; read -p 'Press any key to 
+exit... '" 
+b)   用户在使用 NoMachine 登录感知主机桌面，并遥控机器狗起立后，可在感知主机中
+打开一个终端输入以下命令，以使用该脚本启动建图程序： 
+1 
+2 
+ 
+ 
+cd /home/ysc/lite_cog/system/scripts/slam 
+./start_slam.sh 
+c)   执行完上述命令之后会启动可视化工具 Rviz，并在运行建图启动脚本的终端中生成 3
+个终端标签页，分别用来运行 faster-lio，生成栅格地图和保存栅格地图： 
+ 
+3.  遥控机器狗环绕需要构建地图的区域行走，为了建图效果，在遥控转向时，请尽量保持转 
+速缓慢。另外，由于激光雷达存在盲区，请让机器狗与墙面保持至少 0.5 米距离。 
+4.  在机器狗走完需要建图的区域后，在 Rviz 中查看建立的点云地图是否与真实环境符合。 
+5.  点云地图扫描完成后，找到 faster-lio 程序对应的标签页，按下 ctrl+c 以停止建图，程序
+将自动保存三维点云文件（ . pcd）到~/lite_cog/system/map 目录下，并显示统计得到 
+的平均处理耗时（耗时仅供参考，具体数值可能有所浮动），再次按下回车键可关闭标签
+页。 
+
+
+########## PAGE 29 ##########
+DEEP Robotics 
+29 / 51 
+ 
+ 
+6.  三维点云文件（ . pcd）保存成功后，找到如下图所示的标签页，输入 1 并按回车键后稍
+等一会，此时会调用 pcd_2_gridmap 功能包将点云地图转化为栅格地图，当弹出 RViz
+窗口显示栅格地图时可进行下一步。 
+ 
+ 
+
+
+########## PAGE 30 ##########
+DEEP Robotics 
+30 / 51 
+ 
+7.  在点云地图转化为栅格地图之后，找到如下图所示的标签页，输入数字 2 并按回车键后稍
+等一会，此时会调用map_server功能包将栅格地图保存到/home/ysc/lite_cog/system
+目录下的 map 文件夹中（包括.yaml 文件、.pgm 文件）。 
+ 
+8.  若栅格地图不完全符合实际环境或需要人为划定可通行区域，可打开一个终端输入 gimp
+以打开修图软件，并将/home/ysc/lite_cog/system/map 目录下的.pgm 文件拖入修图软
+件中进行修图。 
+ 
+a)   若 GIMP Image Editor 中的工具栏没有自动打开，可在上方菜单栏中选择 Windows 
+- New Toolbox 打开工具栏。 
+
+
+########## PAGE 31 ##########
+DEEP Robotics 
+31 / 51 
+ 
+b)   工具栏内含前景色与背景色工具，前景色设置铅笔工具的颜色，背景色设置橡皮擦
+工具的颜色。栅格地图中规定黑色为障碍物，即不可通行区域，白色为可通行区 
+域，灰色为未知区域。您可以使用铅笔工具或橡皮擦工具添加或擦除黑色区域。 
+c)   修改完成后在上方菜单栏选择 File - Overwrite usr_map.pgm 对原文件进行覆盖 
+（请勿选择  File - Save 保存），关闭该软件时会再次出现保存提示，此时无需再保
+存。 
+9.  完成所有操作后请用  ctrl+c  关闭所有终端，以免影响后续进程。 
+10. 建好的地图文件将默认存在/home/ysc/lite_cog/system 路径下的 map 文件中。如改变
+地图路径或名称，需要进行下述步骤，以便后续定位导航程序能够正确调用： 
+a)   在对应的.yaml 文件中更新地图路径（如与.pgm 文件在同一路径下，则只需填写.pg 
+m 文件名称），并修改.yaml 文件名使其与对应.pgm 文件名字保持一致： 
+1 
+2 
+3 
+ 
+ 
+image:/home/ysc/lite_cog/system/map.pgm            // path of map file (.pgm) 
+resolution:0.050000 
+... 
+b)   在~/lite_cog/nav/src/hdl_localization/launch 路径下的 local_rslidar_imu.launch
+文件中配置所需地图名称和路径： 
+1   <arg name="map_name" default="lite3" />       //Define Map File Name 
+2    ... 
+3   <node name="MapServer" pkg="map_server" type="map_server"  
+args="/home/ysc/lite_cog/system/map/$(arg map_name).yaml"/> 
+4   ... 
+5 
+6   <param name="globalmap_pcd" value="/home/ysc/lite_cog/system/map/$(arg 
+7   map_name).pcd" /> 
+... 
+
+
+########## PAGE 32 ##########
+DEEP Robotics 
+32 / 51 
+7.2 建图（适用于 v3.1.04 以前） 
+ 
+7.2.1 功能介绍 
+ 
+本案例使用日本丰桥科技大学的 Kenji Koide 在 github 上开源的六自由度三维激光 SLAM 算
+法的室内建图方案。 
+建图的主要操作流程如下所示： 
+ 
+相应的数据流图如下所示： 
+ 
+ 
+7.2.2 程序结构 
+/home/ysc/lite_cog/slam 
+ 
+├── 
+├── 
+├── 
+│ 
+│ 
+│ 
+│ 
+│ 
+└── 
+ 
+build 
+devel 
+src 
+├── CMakeLists.txt 
+├── fast_gicp 
+├── hdl_graph_slam 
+├── map_server 
+└── ndt_omp 
+version 
+
+
+########## PAGE 33 ##########
+DEEP Robotics 
+33 / 51 
+ 
+hdl_graph_ slam 功能包负责构建地图。 
+ 
+7.2.3 使用方法 
+ 
+【注意】开始建图前，请检查/home/ysc/lite_cog/system/map 文件夹中是否存在以前建
+立的地图，如有，可移动到其他文件夹，以避免覆盖。 
+【注意】由于建图需要占用较多的计算资源，所以请先在 APP 上关闭所有感知功能。 
+1.  打开终端输入以下启动对应的激光雷达驱动： 
+ 
+1 
+2 
+3 
+4 
+ 
+cd /home/ysc/lite_cog/system/scripts/lidar 
+ 
+./start_lslidar.sh 
+./start_livox.sh   
+./start_rslidar.sh 
+#如果是 Leishen 雷达，请运行该脚本 
+#如果是 Livox 雷达，请运行该脚本 
+#如果是 Robosense 雷达，请运行该脚本
+ 
+若雷达节点启动失败，可使用以下命令检查雷达与感知主机是否建立通信连接： 
+ 
+ping 
+ 
+ 
+192.168.1.201 
+2.  启动点云建图程序： 
+a)  启动建图程序的脚本 start_slam.sh 位于/home/ysc/lite_cog/system/scripts/slam
+路径下，脚本内容如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+10 
+11 
+12 
+13 
+14 
+ 
+ 
+#!/bin/sh 
+ 
+# 开启 rviz 
+gnome-terminal -x bash -c "cd /home/ysc/lite_cog/slam; source devel/setup.bash; 
+roslaunch hdl_graph_slam mapping_rslidar_indoor.launch;" 
+ 
+#开启 rviz 
+gnome-terminal -x bash -c "bash /home/ysc/lite_cog/system/scripts/slam/rviz.sh" 
+ 
+#开启生成 grid_map 终端 
+gnome-terminal -x bash -c "bash /home/ysc/lite_cog/system/scripts/slam/gridmap.sh" 
+ 
+# 开启保存地图终端 
+gnome-terminal -x bash -c "bash /home/ysc/lite_cog/system/scripts/slam/save_map.sh" 
+b) 用户在使用 NoMachine 登录感知主机桌面，并遥控机器狗起立后，可在感知主机中
+打开一个终端输入以下命令，以使用该脚本启动建图程序： 
+ 
+1   cd /home/ysc/lite_cog/system/scripts/slam 
+1 
+
+
+########## PAGE 34 ##########
+DEEP Robotics 
+34 / 51 
+ 
+c)  执行完上述命令之后会生成五个终端窗口，分别为运行建图脚本的终端，建图程序运
+行的终端，rviz 开启终端，生成栅格地图的终端，保存地图的终端（下图中左侧为雷
+达驱动程序窗口，右侧为建图程序脚本窗口）： 
+ 
+3.  若要在建图过程中实时看到建图效果，找到 RViz 可视化节点对应的终端（如下图所示） 
+,输入数字 1 并按回车键，此时会打开 RViz 可视化界面（打开此界面会降低建图性能， 
+若后面对建图效果不满意，请尝试不打开可视化，并在建图时关闭 NoMachine 远程界面 
+,减少算力资源占用）。 
+ 
+4.  遥控机器狗环绕需要构建地图的区域行走，为了建图效果，在遥控转向时，请尽量保持转 
+速缓慢。另外，由于激光雷达存在盲区，请让机器狗与墙面保持至少 0.5 米距离。 
+5.  在机器狗走完需要建图的区域后，查看建立的点云地图是否与真实环境符合（若之前未打
+开 RViz 可视化界面，则在此时打开），若地图较大或存在回环（例如绕了房子一圈）， 
+请查看回环处的地图是否重合，若不重合，可以再绕一圈，使程序进一步完成回环检测。 
+2   ./start_slam.sh 
+
+
+########## PAGE 35 ##########
+DEEP Robotics 
+35 / 51 
+ 
+6.  点云地图扫描完成后，找到 grid map 节点对应的终端（如下图所示）输入 2 并按回车键
+后稍等一会，此时会调用octomap功能包将点云地图转化为栅格地图。 
+ 
+7.  在点云地图转化为栅格地图之后，找到 save map 对应的节点终端（如下图所示）输入数
+字 3 并按回车键后稍等一会，此时会调用map_server功能包保存栅格地图，相关文件将
+保存到/home/ysc/lite_cog/system 目录下的 map 文件夹中（包括.yaml 文件、.pgm 文
+件以及.pcd 文件）。 
+ 
+8.  若栅格地图不完全符合实际环境或需要人为划定可通行区域，可打开一个终端输入 gimp
+以打开修图软件，并将/home/ysc/lite_cog/system/map 目录下的.pgm 文件拖入修图软
+件中进行修图。 
+
+
+########## PAGE 36 ##########
+DEEP Robotics 
+36 / 51 
+ 
+ 
+a)  若 GIMP Image Editor 中的工具栏没有自动打开，可在上方菜单栏中选择 Windows - 
+New Toolbox 打开工具栏。 
+ 
+b)  工具栏内含前景色与背景色工具，前景色设置铅笔工具的颜色，背景色设置橡皮擦工
+具的颜色。栅格地图中规定黑色为障碍物，即不可通行区域，白色为可通行区域，灰 
+色为未知区域。您可以使用铅笔工具或橡皮擦工具添加或擦除黑色区域。 
+ 
+c)  修改完成后在上方菜单栏选择 File - Overwrite usr_map.pgm 对原文件进行覆盖（请 
+勿选择  File - Save 保存），关闭该软件时会再次出现保存提示，此时无需再保存。 
+ 
+9.  完成所有操作后请用  ctrl+c  关闭所有终端，以免影响后续进程。 
+ 
+10. 建好的地图文件将默认存在/home/ysc/lite_cog/system 路径下的 map 文件中。如改变
+地图路径或名称，需要进行下述步骤，以便后续定位导航程序能够正确调用： 
+
+
+########## PAGE 37 ##########
+DEEP Robotics 
+37 / 51 
+ 
+a)   在对应的.yaml 文件中更新地图路径（如与.pgm 文件在同一路径下，则只需填写.pg 
+m 文件名称），并修改.yaml 文件名使其与对应.pgm 文件名字保持一致： 
+1 
+2 
+3 
+ 
+ 
+image:/home/ysc/lite_cog/system/map.pgm            // path of map file (.pgm) 
+resolution:0.050000 
+... 
+b)   在~/lite_cog/nav/src/hdl_localization/launch 路径下的 local_rslidar_imu.launch
+文件中配置所需地图名称和路径： 
+1   <arg name="map_name" default="lite3" />       //Define Map File Name 
+2    ... 
+3   <node name="MapServer" pkg="map_server" type="map_server"  
+args="/home/ysc/lite_cog/system/map/$(arg map_name).yaml"/> 
+4   ... 
+5 
+6   <param name="globalmap_pcd" value="/home/ysc/lite_cog/system/map/$(arg 
+7   map_name).pcd" /> 
+... 
+ 
+7.3 定位导航 
+ 
+本案例基于激光雷达和 IMU 传感器实现机器狗定位导航功能，在本案例中使用的定位算法为
+hdl_localization 定位算法。 
+【注意】定位导航过程中需保持激光雷达驱动开启（参考 7.1.2）。 
+ 
+7.3.1 单目标点定位导航使用方法 
+ 
+1.  打开一个终端，输入以下指令以启动对应的雷达驱动（如果在建图中已经启动雷达驱动则
+无需再次启动）。 
+1 
+2 
+3 
+4 
+ 
+cd /home/ysc/lite_cog/system/scripts/lidar 
+ 
+./start_lslidar.sh 
+./start_livox.sh   
+./start_rslidar.sh 
+#如果是 Leishen 雷达，请运行该脚本 
+#如果是 Livox 雷达，请运行该脚本 
+#如果是 Robosense 雷达，请运行该脚本
+ 
+2.  打开一个终端，输入以下指令以启动定位导航节点。 
+ 
+ 
+1  cd /home/ysc/lite_cog/system/scripts/nav 
+
+
+########## PAGE 38 ##########
+DEEP Robotics 
+38 / 51 
+ 
+3.  开启导航后，需要对机器狗定位进行初始化： 
+ 
+a)  点击顶部工具栏中的“2D Pose Estimate”按钮； 
+b) 确定机器狗的实际位置和朝向，将鼠标移动到地图中的对应位置，按住左键并依照实
+际朝向拖拽出箭头，然后松开鼠标左键； 
+c)  若定位初始化成功，激光点云与栅格地图会重合，且终端打印“initial pose 
+received!!”； 
+d) 若激光点云与栅格地图没有重合，则说明初始位置没给对，请重新操作； 
+e)  若地图上没有出现激光点云，且终端打印的是“globalmap has not been 
+received!!”，请用 ctrl+c 关闭程序，重新运行尝试。 
+f)   base_link  坐标系为机器狗坐标系，x 轴（红色）表示机器狗朝向。 
+ 
+【RViz 使用技巧】RViz 中，用鼠标滚轮可放大缩小，用鼠标左键可旋转地图，按住
+shift 并使用鼠标左键，可平移拖动地图。 
+4.  定位初始化成功后，可按照相似方法给定一个目标点： 
+a)  点击顶部工具栏中的“2D Nav Goal”按钮； 
+2  ./start_nav.sh 
+
+
+########## PAGE 39 ##########
+DEEP Robotics 
+39 / 51 
+ 
+b) 将鼠标移动到地图中的目标位置，按住左键并依照目标朝向拖拽出箭头，然后松开鼠
+标； 
+c)  若目标点指定成功，界面中会出现规划好的机器狗运动路径；若目标点指定失败，重
+新操作即可。 
+5.  在 APP 上打开机器狗的自主模式，并使机器狗起立，机器狗将按照全局规划得到的大致 
+路径前进，并通过局部规划避开动态障碍物，最终到达目的地。 
+ 
+【注意】为防止机器狗身体被认定为障碍物，只有达到一定高度的物体才会被认定为障碍
+物。 
+ 
+7.3.2 多目标点定位导航使用方法 
+ 
+本案例还提供了使机器狗按序到达一系列目标点进行循环导航的功能。 
+ 
+【注意】开始标点前，请检查/home/ysc/lite_cog/pipeline/src/pipeline/data 文件夹
+中是否存在以前记录的目标点文件，如有，可移动到其他文件夹，以避免覆盖。 
+1.  首先参照 7.3.1 中的第 1 步至第 3 步启动导航程序并给定初始定位，然后再打开一个终 
+端，运行以下指令开启目标点配置程序： 
+ 
+1 
+2 
+3 
+ 
+ 
+cd /home/ysc/lite_cog/pipeline/src/pipeline_tracking/tools 
+python3 location_record.py 
+python3 location_record_en.py #英文版 
+ 
+
+
+########## PAGE 40 ##########
+DEEP Robotics 
+40 / 51 
+ 
+2.  将机器狗手动遥控至某个目标点位置，在“位点编号”/“location number”处输入 1，
+点击“获取点位”/“get location”，再点击“记录点位”/“record location”，在 
+/home/ysc/lite_cog/pipeline/src/pipeline/data  目录下会出现一个名为 1.json 的记录
+文件。然后将机器狗要遥控至下一个位置，重复上述操作，直至所有点位记录完毕后，关
+闭标点程序。若中途标点程序被关闭，再次打开即可（参考第 1 步）。 
+3.  打开一个终端，运行以下命令，并在 APP 上将机器狗的自主模式打开，机器狗将前往距 
+离最近的记忆位点，并按照位点序号循环导航。 
+ 
+1 
+2 
+3 
+4 
+ 
+ 
+cd /home/ysc/lite_cog/pipeline 
+source devel/setup.bash 
+cd /home/ysc/lite_cog/pipeline/src/pipeline_tracking/scripts 
+python3 Task.py 
+4.  此后，再次使用时，只需要先参照 7.3.1 启动导航程序并给定初始定位，然后执行第 3 
+步，即可使机器狗按照先前记录的目标点进行循环导航。 
+ 
+7.4 二次开发说明 
+ 
+7.4.1 雷达驱动二次开发 
+ 
+雷达驱动位于~/lite_cog/driver/leishen_ws/和~/lite_cog/driver/mid360_ws/以及
+~/lite_cog/driver/rslidar_sdk/目录下。用户可自行阅读源码进行二次开发。 
+7.4.2 SLAM 建图二次开发 
+ 
+SLAM 建图程序通过/home/ysc/lite_cog/system/scripts/slam 文件夹下的 start_slam.sh 文
+件进行启动，start_slam.sh 文件中第一行为启动建图程序，相应的 launch 文件中包含参数
+配置文件，其中主要包含点云预处理参数、点云配准算法参数、点云保存参数等，用户可自
+行调整。 
+
+
+########## PAGE 41 ##########
+DEEP Robotics 
+41 / 51 
+7.4.3 定位导航二次开发 
+ 
+1.  定位二次开发：定位导航程序通过/home/ysc/lite_cog/system/scripts/nav 文件夹下的
+start_nav.sh 文件进行启动，通过 start_nav.sh 文件中的内容可以找到定位启动的 
+launch 文件，其中主要包含点云预处理参数和点云配准参数 ，用户可自行调整。 
+2.  导航二次开发：在 /home/ysc/lite_cog/nav/src/navigation/config  目录下有 6 个.yaml
+文件可以进行参数调整，分别是： 
+a)   common_costmap_params.yaml：包含局部代价地图和全局代价地图共用参数； 
+b)   global_costmap_params.yaml：包含全局代价地图参数； 
+c)   local_costmap_params.yaml：包含局部代价地图参数； 
+d)   global_planner_params.yaml：包含全局规划器参数； 
+e)   teb_local_planner_params.yaml：包含 teb local planner 局部规划器参数； 
+f)    move_base_params.yaml：包含 move_base 软件包参数。 
+用户可点击链接阅读学习 global_planner、teb_local_planner 和 costmap_2d 等软件
+包相关说明：global_planner 文档、teb_local_planner 文档、costmap_2d 文档、  
+move_base 文档。 
+
+
+########## PAGE 42 ##########
+DEEP Robotics 
+42 / 51 
+ 
+8 基于激光雷达的建图定位导航避障(ROS2) 
+ 
+【注意】本节说明适用于 ROS2，使用前请参考“3 ROS 版本查看与切换”对 ROS 版本进行
+确认。 
+本案例使用激光雷达、感知主机实现了机器狗的建图（室内、室外场景） &定位导航功能。 
+机器狗能实现在线 3D 建图和实时定位，在已有地图进行纯定位时，通过融合 IMU 实现了高
+速旋转、摔倒不丢失定位的性能，并使用 bt_ navigator 功能包实现了基于地图的导航。 
+8.1 建图 
+ 
+8.1.1 功能介绍 
+ 
+本案例使用高翔博士团队在 github 上开源的SLAM 建图方案。 
+建图的主要操作流程和数据流图如下所示： 
+ 
+ 
+8.1.2 程序结构 
+ 
+其中 faster-lio 功能包负责构建 pcd 地图、pcd2grid 功能包负责将 pcd 地图转为栅格地图
+并发布，map_server 功能包负责保存栅格地图。 
+8.1.3 使用方法 
+ 
+【注意】开始建图前，请检查/home/ysc/lite_cog_ros2/system/map 文件夹中是否存在以
+前建立的地图，如有，可移动到其他文件夹，以避免覆盖。 
+ 
+ysc@lite:~/lite_cog_ros2/slam/src$ tree . 
+. 
+卜── faster-lio
+卜── map_server 
+L── pcd2grid 
+
+
+########## PAGE 43 ##########
+DEEP Robotics 
+43 / 51 
+ 
+【注意】由于建图需要占用较多的计算资源，所以请先在 APP 上关闭所有感知功能。 
+1.   打开终端输入以下启动对应的激光雷达驱动： 
+ 
+1 
+2 
+3 
+4 
+ 
+cd ~/lite_cog_ros2/system/scripts/lidar 
+ 
+./start_lslidar.sh 
+./start_livox.sh   
+./start_rslidar.sh 
+#如果是 Leishen 雷达，请运行该脚本 
+#如果是 Livox 雷达，请运行该脚本 
+#如果是 Robosense 雷达，请运行该脚本
+ 
+若雷达节点启动失败，可使用以下命令检查雷达与感知主机是否建立通信连接： 
+ 
+ping 
+ 
+ 
+192.168.1.201 
+2.   启动点云建图程序： 
+a)   启动建图程序的脚本 start_slam.sh 位于~/lite_cog_ros2/system/scripts/slam 路径
+下，脚本内容如下： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+10 
+11 
+12 
+13 
+ 
+ 
+ 
+ 
+#!/bin/sh 
+ 
+# 开启 rviz 
+gnome-terminal -x bash -c "source /home/ysc/lite_cog_ros2/slam/install/setup.bash; 
+ros2 launch faster_lio mapping_c16.launch.py; read -p 'Press Enter to exit... '" 
+ 
+#开启生成 grid_map 终端 
+gnome-terminal -x bash -c "bash 
+/home/ysc/lite_cog_ros2/system/scripts/slam/gridmap.sh; read -p 'Press Enter to 
+exit... '" 
+ 
+# 开启保存地图终端 
+gnome-terminal -x bash -c "bash 
+/home/ysc/lite_cog_ros2/system/scripts/slam/save_map.sh; read -p 'Press any key to 
+exit... '; read -p 'Press Enter to exit... '" 
+b)   用户在使用 NoMachine 登录感知主机桌面，并遥控机器狗起立后，可在感知主机中
+打开一个终端输入以下命令，以使用该脚本启动建图程序： 
+1 
+2 
+ 
+ 
+cd ~/lite_cog_ros2/system/scripts/slam 
+./start_slam.sh 
+c)   执行完上述命令之后会生成四个终端窗口，分别为运行建图脚本的终端，建图程序运
+行的终端，生成栅格地图的终端，保存地图的终端（下图中左侧为雷达驱动程序窗 
+口，右侧为建图程序脚本窗口）： 
+1 
+
+
+########## PAGE 44 ##########
+DEEP Robotics 
+44 / 51 
+ 
+ 
+3.   遥控机器狗环绕需要构建地图的区域行走，为了建图效果，在遥控转向时，请尽量保持 
+转速缓慢。另外，由于激光雷达存在盲区，请让机器狗与墙面保持至少 0.5 米距离。 
+4.   在机器狗走完需要建图的区域后，查看建立的点云地图是否与真实环境符合。 
+5.   点云地图扫描完成后，找到 faster-lio 程序对应的中断输入 ctrl+c 停止建图，程序将自动
+保存 pcd 文件到~/lite_cog_ros2/system/map 目录下，并显示统计得到的平均处理耗 
+时（耗时仅供参考，具体数值可能有所浮动），再次按下回车键可退出终端。 
+ 
+6.   pcd 文件保存成功后，找到 grid map 节点对应的终端（如下图所示）输入 1 并按回车键
+后稍等一会，此时会调用 pcd_2_gridmap 功能包将点云地图转化为栅格地图，当弹出 
+RViz 窗口显示栅格地图时可进行下一步。 
+
+
+########## PAGE 45 ##########
+DEEP Robotics 
+45 / 51 
+ 
+ 
+ 
+7.   在点云地图转化为栅格地图之后，找到 save map 对应的节点终端（如下图所示）输入
+数字 2 并按回车键后稍等一会，此时会调用 map_server 功能包保存栅格地图，文件将
+保存到/home/ysc/lite_cog_ros2/system 目录下的 map 文件夹中（包括.yaml 文 
+件、.pgm 文件）。 
+ 
+ 
+
+
+########## PAGE 46 ##########
+DEEP Robotics 
+46 / 51 
+ 
+8.   若栅格地图不完全符合实际环境或需要人为划定可通行区域，可打开一个终端输入 gimp
+以打开修图软件，并将/home/ysc/lite_cog_ros2/system/map 目录下的.pgm 文件拖入
+修图软件中进行修图。 
+ 
+a)   若 GIMP Image Editor 中的工具栏没有自动打开，可在上方菜单栏中选择 Windows - 
+New Toolbox 打开工具栏。 
+ 
+b)  工具栏内含前景色与背景色工具，前景色设置铅笔工具的颜色，背景色设置橡皮擦工
+具的颜色。栅格地图中规定黑色为障碍物，即不可通行区域，白色为可通行区域，灰 
+色为未知区域。您可以使用铅笔工具或橡皮擦工具添加或擦除黑色区域。 
+
+
+########## PAGE 47 ##########
+DEEP Robotics 
+47 / 51 
+ 
+c)   修改完成后在上方菜单栏选择 File - Overwrite usr_map.pgm 对原文件进行覆盖（请
+勿选择  File - Save 保存），关闭该软件时会再次出现保存提示，此时无需再保存。 
+9.   完成所有操作后请用  ctrl+c  关闭所有终端，以免影响后续进程。 
+10. 建好的地图文件将默认存在/home/ysc/lite_cog_ros2/system 路径下的 map 文件中。 
+如改变地图路径或名称，需要进行下述步骤，以便后续定位导航程序能够正确调用： 
+a)   在对应的.yaml 文件中更新地图路径（如与.pgm 文件在同一路径下，则只需填写.pg 
+m 文件名称），并修改.yaml 文件名使其与对应.pgm 文件名字保持一致： 
+ 
+1 
+2 
+3 
+ 
+ 
+image:/home/ysc/lite_cog_ros2/system/map.pgm            // path of map file (.pgm) 
+resolution:0.050000 
+... 
+b)   在~/lite_cog_ros2/nav/src/hdl_localization/launch 路径下的 lite_localization.lau 
+nch.py 文件中配置所需地图名称和路径： 
+1 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+10 
+11 
+ 
+ 
+declare_map_server_config_file_cmd = DeclareLaunchArgument( 
+'map_server_config_file', 
+default_value=os.path.join( 
+'/home/ysc/lite_cog_ros2/system/map/lite3.yaml' 
+) 
+) 
+ 
+ 
+... 
+parameters=[ 
+{"globalmap_pcd": "/home/ysc/lite_cog_ros2/system/map/lite3.pcd"}, 
+... 
+8.2 定位导航 
+ 
+本案例基于激光雷达和 IMU 传感器实现机器狗定位导航功能，在本案例中使用的定位算法为
+hdl_localization 定位算法。 
+【注意】定位导航过程中需保持激光雷达驱动开启。 
+ 
+
+
+########## PAGE 48 ##########
+DEEP Robotics 
+48 / 51 
+8.2.1 单目标点定位导航使用方法 
+ 
+1.   打开一个终端，根据所使用雷达种类输入以下指令以启动对应的雷达驱动（如果在建图
+中已经启动雷达驱动则无需再次启动）。 
+1 
+2 
+3 
+4 
+ 
+cd ~/lite_cog_ros2/system/scripts/lidar 
+ 
+./start_lslidar.sh 
+./start_livox.sh   
+./start_rslidar.sh 
+#如果是 Leishen 雷达，请运行该脚本 
+#如果是 Livox 雷达，请运行该脚本 
+#如果是 Robosense 雷达，请运行该脚本
+ 
+2.   打开一个终端，输入以下指令以启动定位导航节点。 
+ 
+1 
+2 
+ 
+ 
+cd /home/ysc/lite_cog_ros2/system/scripts/nav 
+./start_nav.sh 
+3.   开启导航后，需要对机器狗定位进行初始化： 
+ 
+a)   点击顶部工具栏中的“2D Pose Estimate”按钮； 
+b)   确定机器狗的实际位置和朝向，将鼠标移动到地图中的对应位置，按住左键并依照实
+际朝向拖拽出箭头，然后松开鼠标左键； 
+c)   若定位初始化成功，激光点云与栅格地图会重合，且终端打印“initial pose 
+received!!”； 
+d)   若激光点云与栅格地图没有重合，则说明初始位置没给对，请重新操作； 
+
+
+########## PAGE 49 ##########
+DEEP Robotics 
+49 / 51 
+ 
+e)   若地图上没有出现激光点云，且终端打印的是“globalmap has not been 
+received!!”，请用 ctrl+c 关闭程序，重新运行尝试。 
+f)    base_link  坐标系为机器狗坐标系，x 轴（红色）表示机器狗朝向。 
+ 
+【RViz 使用技巧】RViz 中，用鼠标滚轮可放大缩小，用鼠标左键可旋转地图，按住
+shift 并长按鼠标左键，可平移拖动地图。 
+4.   定位初始化成功后，可按照相似方法给定一个目标点： 
+a)   点击顶部工具栏中的“ Navigation2 Goal”按钮； 
+b)   将鼠标移动到地图中的目标位置，按住左键并依照目标朝向拖拽出箭头，然后松开鼠
+标； 
+c)   若目标点指定成功，界面中会出现规划好的机器狗运动路径；若目标点指定失败，重
+新操作即可。 
+5.   在 APP 上打开机器狗的自主模式，并使机器狗起立，机器狗将按照全局规划得到的大致 
+路径前进，并通过局部规划避开动态障碍物，最终到达目的地。 
+ 
+【注意】为防止机器狗身体被认定为障碍物，只有达到一定高度的物体才会被认定为障碍
+物。 
+ 
+8.2.2 多目标点定位导航使用方法 
+ 
+本案例还提供了使机器狗按序到达一系列目标点进行循环导航的功能。 
+ 
+【注意】开始标点前，请检查/home/ysc/lite_cog_ros2/pipeline/src/pipeline/data 文
+件夹中是否存在以前记录的目标点文件，如有，可移动到其他文件夹，以避免覆盖。 
+1.   首先参照 8.2.1 中的第 1 步至第 3 步启动导航程序并给定初始定位，然后再打开一个终 
+端，运行以下指令开启目标点配置程序： 
+a)   如需打开中文版界面，请运行： 
+ 
+1 
+2 
+ 
+cd ~/lite_cog_ros2/pipeline/src/pipeline 
+python3 LocationRecorder.py 
+ 
+
+
+########## PAGE 50 ##########
+DEEP Robotics 
+50 / 51 
+ 
+b)   如需打开英文版界面，请运行： 
+ 
+1 
+2 
+ 
+ 
+cd ~/lite_cog_ros2/pipeline/src/pipeline 
+python3 LocationRecorder_EN.py 
+ 
+2.   将机器狗手动遥控至某个目标点位置，在“位点编号”/“location number”处输入 
+1，点击“获取点位”/“get location”，再点击“记录点位”/“record location”，
+在/home/ysc/lite_cog_ros2/pipeline/src /data 目录下会出现一个名为 1.json 的记录
+文件。然后将机器狗要遥控至下一个位置，重复上述操作，直至所有点位记录完毕后，
+关闭标点程序。若中途标点程序被关闭，再次打开即可。 
+3.   打开一个终端，运行以下命令，并在 APP 上将机器狗的自主模式打开，机器狗将前往距 
+离最近的记忆位点，并按照位点序号循环导航。 
+ 
+1 
+2 
+ 
+ 
+cd /home/ysc/lite_cog_ros2/pipeline/src/pipeline 
+python3 Task.py 
+4.   此后，再次使用时，只需要执行第 1 步和第 3 步，即可使机器狗按照先前记录的目标点 
+进行循环导航。 
+
+
+########## PAGE 51 ##########
+DEEP Robotics 
+51 / 51 
+8.3 二次开发说明 
+ 
+8.3.1 雷达驱动二次开发 
+ 
+雷达驱动位于~/lite_cog_ros2/driver/leishen_ws/和~/lite_cog_ros2/driver/mid360_ws/以
+及~/lite_cog_ros2/driver/rslidar_sdk/目录下。用户可自行阅读源码进行二次开发。 
+8.3.2 SLAM 建图二次开发 
+ 
+SLAM 建图程序通过/home/ysc/lite_cog_ros2/system/scripts/slam 文件夹下的 
+start_slam.sh 文件进行启动，start_slam.sh 文件中第一行为启动建图程序，相应的 launch
+文件中包含参数配置文件，其中主要包含点云预处理参数、点云配准算法参数、点云保存参
+数等，用户可自行调整。 
+8.3.3 定位导航二次开发 
+ 
+1.   定位二次开发：定位导航程序通过/home/ysc/lite_cog_ros2/system/scripts/nav 文件
+夹下的 start_nav.sh 文件进行启动，通过 start_nav.sh 文件中的内容可以找到定位启动
+的 launch 文件，其中主要包含点云预处理参数和点云配准参数 ，用户可自行调整。 
+2.   导航二次开发：在  /home/ysc/lite_cog_ros2/nav/src/dr_nav2/config 目录下的 
+lite_nav2.yaml 文件中可以进行参数调整，各参数的作用可参考navigation2 官方文
+档。 

@@ -1,0 +1,569 @@
+
+===== ppt/slides/slide1.xml =====
+—— 
+让工业更智能，让客户更成功
+ ——
+股票代码：
+688777.SH    SUPCON.SW
+传感器驱动配置与功能测试
+具身智能实训课程包 ·绝影 
+Lite3 
+四足机器狗套件(模块一 ·
+1
+.
+3
+)
+
+===== ppt/slides/slide2.xml =====
+工业AI·智能驱动未来
+课程目标与课程位置
+模块一 | 第
+3
+课
+1
+第1课
+系统基础认知与操作规范
+2
+第2课
+开发环境搭建与系统配置
+3
+第3课
+传感器驱动配置与功能测试
+4
+第4课
+通信协议基础配置
+知
+知识目标
+技
+技能目标
+规
+规范目标
+| 具身智能实训课程体系
+•  了解Lite3主要传感器组成
+•  理解传感器驱动在机器人系统中的作用
+•  完成传感器驱动配置
+•  完成连接、状态检查与基础功能测试
+•  按标准流程完成传感器测试
+•  规范记录测试结果与异常现象
+
+===== ppt/slides/slide3.xml =====
+Intel
+RealSense
+D435i深度相机驱动与架构解析
+多模态传感器集成：
+机头集成RGB 模组、双目红外深度模组及内置IMU6
+ 轴惯性测量单元，提供多维环境感知能力。
+分辨率与帧率：
+支持设定分辨率(默认640x480 
+或1280x720) 及帧率(30fps)。
+驱动架构：
+基于librealsense SDK封装，将相机原始数据流序列化并转化为标准ROS 话题进行全网广播。
+深度对齐机制：
+必须开启align_depth:=true参数
+，通过算法将深度像素与 RGB 彩色像素严密空间对齐。
+RGB
+镜头
+右红外镜头
+【realsense2
+camera
+ROS驱动节点】
+左红外镜头
+右红外镜头
+【感知硬件组件】
+【核心配置参数】
+红
+外发射
+器
+
+===== ppt/slides/slide4.xml =====
+深度相机Intel
+RealSense
+D435i硬件特性与验证
+● 
+传感器矩阵：
+集成高分辨率RGB
+ 传感器、主
+动红外发
+射器
+(IR Emitter)
+及双红外传感
+器
+。
+数据流性能：
+支持
+稳定输出
+1280×720 @30fps
+的高密
+度深度图像采集，适配高动态移动场景。
+●
+物理防护：
+铝合金防护外壳与抗震接口设计，满足机
+器
+狗复杂地形作业需求
+。
+●
+底层驱动环境：
+预装官方驱动库librealsense v2.50.0,相机内部固件版本统一烧录为05.13.00.50。
+●
+上位机实时验证：
+在终端直接运行realsense-viewer工具，通过左侧控制面板
+开启Stereo Module与RGB Camera,即可实现深度热力图
+与彩色图的实时零延迟预览。
+出厂感知主控已完成底层驱动深度适配，支持开箱即测
+：
+绝影
+ Lite3
+机载标配工业级双目结构光深度相机
+：
+驱动库与可视化工具验证
+核心硬件集成架构
+
+===== ppt/slides/slide5.xml =====
+ROS2 环境：ros2 launch realsense2
+ camera 
+rs_launch.py
+ align
+ depth:=true
+ROS1 环境：
+roslaunch realsense2
+ camera rs
+ camera
+.launch align
+ depth:=true
+D435i
+深度相机
+ROS1/ROS2
+驱动启动指令
+2D
+图像调试：
+运行rqt_image_view实
+时预览RGB/深度热力图。
+3D
+点云渲染
+：在rviz2中添加PointCloud
+2插件渲染三维点云。
+深度图像：/
+came
+ra/depth/image_rect_ra
+w
+【核心话题列表
+(ROS
+Topics)】
+彩色点云：/
+camera
+/depth/color/points
+彩色图像：/
+camera
+/color/
+image_ra
+w
+【可视化工具测试实操】
+
+===== ppt/slides/slide6.xml =====
+· 
+功能包定位：
+连接上层ROS/ROS2
+ 逻辑节点与底层硬件运动主机 (IP
+:192.168.1.120) 的核心桥梁。
+运动通信功能包
+原理与架构解构
+数据流处理：
+负责将ROS 消息体与底层二进制通信报报文进行序列化与反序列化转换。
+将ROS 速度话题与逻辑指令转换为底盘二进制控制指令并下发。
+以100Hz高频接收底盘实时姿态、电量、12关节状态数据，解析为为ROS 话题广播。
+【通信中间件定位：软硬解耦桥梁】
+(指令下发)           
+(100Hz
+状态反馈)
+UDP 43893
+UDP 43894
+【端口绑定与双向数据链路】
+状态反馈链路
+(UDP
+端口43894)
+指令下发链路
+(UDP
+端口43893)
+运动主机(192.1
+68.1.120)
+ROS
+上层逻辑节点
+lite3
+motion
+
+===== ppt/slides/slide7.xml =====
+运动通信功能包ROS1/ROS2测试与话题响应
+·
+ROS1:rosla
+unch
+lite3
+motion
+lite3_motion
+.launch
+·
+ROS2
+: ros2
+laun
+ch
+lite3
+motion
+lite3_motion_launch.py
+·
+验证目标：
+确认终端以100Hz刷新速率连续打印姿态四元
+ 数、电量与关节状态反馈数 据。
+·
+验证目标：
+测试底
+层响应，观察机器狗是否产生对应的线 速度或角速度动作。
+执行：rostopic e
+cho
+/lite3/ch
+assis_status
+geometry
+ msgs/Twist消息。
+【3.速度指令发布】
+【1.启动通信节点】
+【2.状态话题监听】
+向/cmd
+ vel话题发送
+
+===== ppt/slides/slide8.xml =====
+深度相机
+ROS1/ROS2
+驱动服务管理与二次开发
+·
+算力加速：
+内置预编译的
+l
+ibrealsense CUDA
+加速库，极大降低Jetson
+平台的CP
+U
+负载。
+·
+跨语言接口：
+全面支持C++/Python
+RO
+S节点
+高频订阅深度图流与三维点云
+话题。
+驱动已封装为系统底层服务，支持
+ROS1 与
+ROS2 开发环境的快速启停
+：
+系统级驱动服务管理
+(Systemd)
+sudo
+systemctl
+sta
+tus
+realsense
+#
+查看服务运行状态
+sudo
+systemctl
+stop
+realsense
+#停止相机服务
+sudo
+syste
+mctl
+start
+realsense
+#
+启动相机服务
+ROS1
+Environment                     
+ ROS2
+Environment
+sudo
+systemctl
+status
+rea
+lsense_ros2
+sudo
+systemctl
+start
+realsense
+_
+ros2
+#底层调用
+dr
+_
+camera
+_
+launch
+.
+py
+   启
+动节点
+sudo
+systemctl
+st
+op
+realsense_
+ros2
+工业级二次
+开发支
+持
+#底层调用
+dr
+_
+camera
+.
+launch
+启动节点
+Active:
+actic
+e(running)
+since 
+ Non
+2823-18-2318:80
+2A
+3eein
+ago
+Loaded:loaded(/Lib/systemd/system/realsen
+se    
+.servi
+realsense.service  -RealSense  Camera  Service
+Depth Map 
+Topic
+Point Cloud Topic
+userglocalhostr-s
+l
+s
+Camera
+Node
+userQlocalhestr-$
+Terminal
+
+===== ppt/slides/slide9.xml =====
+1
+发布话题(运动主机→感知主机提供状态)
+●
+腿部里程计
+(/leg
+ odom)
+-消息类型：nav_msgs/Odometry
+作用：基于四足运动学正解与腿部传感器输出的基座坐标
+系航迹推算。
+●  
+IMU惯性姿态
+(/imu/data)
+-消息类型：sensor_msgs/
+lmu
+作用：发布高频的机身三轴加速度角速度与四元数位姿
+。
+● 
+关节状态
+(/joint_states)
+-消息类型：sensor_msgs/
+JointState
+作用：实时反馈12个驱动关节的位置、速度与当前力矩。
+运动通信功能包核心 ROS 话题定义
+为实现开发者友好的二次开发环境
+，通信功能包将复杂的底层协议完全封装为标准的ROS Topics。
+作用：标准
+ROS 
+速度接口，通过线速度
+(linear)与角
+速度(angular)指令直接驱动机器
+狗底盘。
+●速度控制指令(/cmd
+ve
+l)
+-消息类型：geometry_msgs
+/Twist
+订阅话题(感知主机→运动主机下发控制)
+
+===== ppt/slides/slide10.xml =====
+/
+cmd
+vel
+速度指令
+实车调试
+在确保服务启动的前提下，直接通过ROS 终端向机器狗下发移动指令：
+1.
+安全准备：使用遥控器控制机器狗起立，并在手机AP
+P 中开启机器狗的“自主模式”。
+2.
+终端发布话题：
+Z
+轴偏航角速度0.3rad/
+s
+# 以 1
+0
+Hz
+ 频率下发持续运动指令：X轴前进
+0.2m/s,Z 轴偏航角速度0.3rad/s       
+rostopic
+pub-r
+10
+/
+cmd_vel
+geometry_msgs
+/Twist"{linear:{
+x:
+0.2,
+y: 
+0.0, 
+z:0.0},  
+a
+ngular:
+ {x:
+0.0, 
+y:0.0,z:0.3}}"
+X
+轴前进
+0.2m/s
+ROS1
+服务指令：
+sudo
+systemctl
+status
+transfer
+#查看 ROS-UD
+P 桥接服务状态
+sudo
+systemctl
+start
+transfer
+#启动桥接服务
+sudo
+systemctl
+stop
+transfer
+#停止桥接服务
+journalctl-fu
+   transfer
+#实时追溯通信服务日志
+ROS2 服务指令：sudo
+systemctl
+status/start/stop
+tran
+sfer_ros2
+运动通信服务管理与 ROS 命令行调试
+功能包已注册为系统级驻留服务，支持指令管理与日志溯源：
+通信传输服务
+(Transfer)
+控制
+
+===== ppt/slides/slide11.xml =====
+1.
+驱动拉起：
+启动 realsense2
+ camera驱动节点，开启参数 align
+ depth:=true。
+2.
+点云渲染：
+打开RViz/RViz2,添加PointCloud2插件。
+3.
+话题订阅：
+修改Topic为/camera/depth/color/points,渲染出真实色彩深度点云，截图提交。
+1.
+通信建立：
+启动lite3
+ motion节点，确保与底层主机建立UDP 通信。
+2.
+状态抓包：
+在终端实时监听/lite3/chassis
+ status 话题。
+3.
+数据记录：
+捕获机器狗完整数据流(姿态四元数、电池电压、关节温度),生成日志报告。
+课后上手实操作业
+【
+作业一：D435i深度相机驱动启动与点云可视化实操】
+【作业二：运动通信功能包联调与状态话题监听实操】
+
+===== ppt/slides/slide12.xml =====
+故障现象(
+Symptom
+)
+根本原因分析
+(RootCaus
+e)
+官方标准解决方案
+(Solution)
+启动D435i节点提示
+No
+RealSense
+  devices wer
+e
+found
+1.USB线缆物理松动。
+2.被错误插入
+USB
+ 2.
+0接口，带宽
+ 不足。
+使用原装
+USB
+ 3.0数据线，插
+入主控
+背部蓝色
+USB
+ 3.0接口
+。运行
+rs
+-
+enumerate
+-
+devices
+检查识别状
+态。
+rqt
+image
+view中深度图像画面
+全黑或未显示
+1.未开启深度流对齐参数。
+2.镜头被遮挡或Topic订阅错误。
+检查
+launch
+参数包含
+enable
+depth:=true及
+align
+depth:=
+true。清理镜头并核对
+Topic
+名称。
+启动节点后无法接收到
+/lite3/chassis
+sta
+tus话题
+1.本地网卡IP未在192.168.1.x网段。
+2.UDP 438
+94被防火墙拦截。
+执行
+ping
+ 192.168.1.1
+20检查物理
+连通性。
+关闭防火墙或放行
+UDP
+ 43893与   
+43894端口。
+工程常见问题与故障排查指南
+
+===== ppt/slides/slide13.xml =====
+格式、Type 0/1二进制控制帧结构，并手写解析0x21010130   
+控制指令码与                RobotStateUpload 状态结构体，彻底掌控底盘神经系统!
+模块一
+·1.4通信协议基础配置
+课程剧透：
+揭开功能包外衣，直击底层控制协议!学习底层UDP 协议的小端序 (Little-Endian)
+视觉感知层：
+完全掌握D435i深度相机驱动启动流程、核心数据流话题结构，及利用
+rqt/RViz进行可视化的调试 能力。
+通信控制层：
+透彻理解运动通
+信包架构，成功实现底盘   100Hz 状态监听
+课后总结与下节预告
+【本课小结】
+【下一节课预告】
+(/lite3/chassis 
+ status)与控制节点(/cmd
+ vel) 
+的 UDP联调打通。

@@ -1,0 +1,15 @@
+# 感知鲁棒性扫描：固定 4 个策略，分别在 ideal / realistic / harsh 下对比
+# 用法：python -m lite3_arena tournament --config data/scenarios/sensor_robustness.yaml
+strategies:
+  - {id: hold_center, display_name: 守中}
+  - {id: herd_edge, display_name: 驱赶出界}
+  - {id: feint_bait, display_name: 佯攻诱骗}
+  - {id: panic_evader, display_name: 过度反应}
+arena_ids: [square_3m, lshape, hourglass]
+seeds_per_pair: 5
+sensors: [ideal, realistic, harsh]
+rules: official_corrected
+spawn: symmetric
+seed_base: 3000
+max_workers: 0
+save_replays: true

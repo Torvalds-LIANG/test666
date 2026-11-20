@@ -1,0 +1,463 @@
+
+===== ppt/slides/slide1.xml =====
+—— 
+让工业更智能，让客户更成功
+ ——
+股票代码：
+688777.SH    SUPCON.SW
+深度相机
+具身智能实训课程包 ·绝影 
+Lite3 
+专业版四足机器人套件(模块三 ·
+3
+.
+2
+)
+
+===== ppt/slides/slide2.xml =====
+工业AI·智能驱动未来
+课程目标与课程位置
+模块三 | 第2课
+1
+第1课
+感知系统概述与
+开发准备
+2
+第2课
+深度相机
+3
+第3课
+运动通信功能包
+4
+第4课
+识别跟随功能包
+知识目标
+•  理解深度相机的成像原理、坐标系与数据类型。
+•  了解深度图、点云、RGB 图像的获取与应用。
+技能目标
+•  能够完成深度相机驱动配置与启动。
+•  能够获取并显示深度图、点云与彩色图像，进行基础调试。
+规范目标
+•  遵循相机使用与设备维护规范。
+•  规范记录相机参数与测试结果，确保数据可追溯。
+| 具身智能实训课程体系
+2
+/15
+
+===== ppt/slides/slide3.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+本课学习路线
+01
+认识D435i硬件
+了解D435i结构组成、接口与主要参数。
+02
+查看设备信息
+使用工具查看设备序列号、固件版本等信息。
+03
+测试深度和彩色图
+采集并显示深度图和彩色图，验证成像效果。
+04
+ROS接口启动
+启动D435i的ROS驱动，验证话题与数据发布。
+05
+完成实操作业
+完成课程实操作业，提交结果并自我验证。
+路线说明
+本课学习路线围绕从硬件认知到工具使用、图像测试、ROS连接与实操验证的完整流程，
+帮助你逐步掌握 Intel RealSense D435i 深度相机的使用方法与实践能力。
+3/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide4.xml =====
+工业 AI 教育系列课程
+深度相机在 Lite3
+专业版中的位置
+Lite3 专业版感知硬件
+◉
+广角相机  × 1
+•••
+深度相机  × 1
+≈
+超声波雷达  × 2
+AI
+AI主机  NVIDIA Jetson Xavier NX
+⊘  专业版无激光雷达
+Intel® RealSense™ D435i
+深度相机
+4/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide5.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+深度相机软件链路
+Intel
+RealSense D435i
+硬件设备，采集深度、彩色等原始传感器数据。
+RealSense SDK
+提供设备访问与控制接口，管理设备及数据流。
+librealsense
+开源库，封装底层通信与算法，提供跨平台设备访问。
+realsense-ros
+ROS 驱动与接口包，将相机数据发布为 ROS 话题与服务。
+机器人应用
+上层应用订阅数据并进行感知、建图、导航等任务处理。
+Intel RealSense D435i
+RealSense SDK
+librealsense
+realsense-ros
+机器人应用
+D435i 硬件采集原始深度与彩色数据；RealSense SDK 与 librealsense 提供设备访问与数据获取能力；
+realsense-ros 将数据转换为 ROS 接口并发布；上层机器人应用通过订阅 ROS 话题完成感知、建图与导航等任务。
+5/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide6.xml =====
+工业 AI 教育系列课程
+启动 RealSense Viewer
+操作步骤
+▣
+打开设备
+从设备列表中选择并打开 RealSense 设备
+i
+查看 Info
+查看设备信息、固件版本等详细信息
+◒
+配置 Stereo Module
+调整深度传感器参数，优化深度效果
+▧
+配置 RGB Camera
+调整 RGB 图像参数，优化图像质量
+▣  终端命令
+在终端中输入以下命令启动
+RealSense Viewer
+realsense-viewer
+6/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide7.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+设备信息与版本要求
+在 Info 页面中，需要重点查看以下设备信息：
+◉
+设备名称（Device Name）
+显示设备的产品型号，用于确认设备类型。
+▥
+序列号（Serial Number）
+设备的唯一身份标识，用于设备管理与追溯。
+</>
+固件版本（Firmware Version）
+设备当前运行的固件版本，影响功能与兼容性。
+◇
+SDK 版本（SDK Version）
+设备所使用的 SDK 版本，需与软件环境匹配。
+ⓘ  设备信息（Info）- Intel RealSense D435i
+Device Name
+Intel RealSense D435i
+Serial Number
+932512070123
+Firmware Version
+05.13.00.50
+SDK Version
+2.50.0
+USB Type
+USB 3.2
+Physical Port
+3-1.2
+Advanced Mode
+Yes
+Product ID
+0B3A
+Camera Locked
+No
+✓
+版本要求
+（推荐）
+librealsense v2.50.0
+固件 05.13.00.50
+7/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide8.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+Stereo Module与
+RGB Camera测试
+本节课将对深度相机的两个输出进行测试，验证相机数据输出是否正常。
+▦
+深度图测试（Stereo Module）
+查看深度图，检查点云分布是否完整、清晰，
+验证深度数据是否正常输出。
+▧
+彩色图测试（RGB Camera）
+查看彩色图，检查图像色彩、亮度与清晰度，
+验证RGB数据是否正常输出。
+✓
+测试结论
+测试通过，检度数据与彩色数据均可正常采集与输出。
+Stereo Module
+● 状态：正常
+分辨率：640 × 480    帧率：30 FPS
+RGB Camera
+● 状态：正常
+分辨率：640 × 480    帧率：30 FPS
+8/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide9.xml =====
+工业 AI 教育系列课程
+深度相机连接测试 SOP
+模块三  ｜  第2课
+01
+打开工具
+启动 Intel® RealSense™
+Viewer 工具
+确保已安装最新版
+RealSense Viewer
+02
+识别 D435i
+在设备列表中确认识别到
+Intel RealSense D435i
+若未识别，请检查 USB
+连接或更换端口
+03
+开启深度图
+在流（Streams）中开启
+Depth 深度图
+确认深度画面正常显示，
+无大面积缺失或噪点
+04
+开启彩色图
+在流（Streams）中开启
+Color 彩色图
+确认彩色画面正常显示，
+色彩自然、无卡顿
+05
+记录结果
+记录设备识别状态、深度图、
+彩色图是否正常
+填写测试记录表，
+提交或留存备查
+9/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide10.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+librealsense二次开发环境
+开发环境说明
+•
+librealsense 相关库基于 CUDA 进行编译。
+•
+相关库已安装至 /usr/local/lib。
+•
+相关头文件已安装至 /usr/local/include。
+•
+进行二次开发时，可自行 include 对应头文件，
+并链接对应库进行编译。
+RealSense SDK驱动
+（设备驱动与底层接口）
+librealsense
+（C/C++ 二次开发封装）
+▰  头文件
+/usr/local/include
+▰  库文件
+/usr/local/lib
+应用开发
+（自研算法/程序）
+10/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide11.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+Realsense-ROS1开发入口
+工作空间
+/home/ysc/lite_cog/drivers/realsense_ws
+服务控制（systemctl）
+sudo systemctl start realsense
+sudo systemctl stop realsense
+sudo systemctl status realsense
+启动文件
+~/lite_cog/drivers/realsense_ws/src/
+realsense2_camera/launch/dr_camera.launch
+▰  realsense_ws
+│
+├─ ▰  src
+│   │
+│   └─ ▰  realsense2_camera
+│       │
+│       ├─ ▰  launch
+│       │   └─
+│       │
+│       └─ ▰  config
+dr_camera.launch
+i
+如需修改相机启动参数，可修改对应 launch 文件。
+11/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide12.xml =====
+工业 AI 教育系列课程
+ROS2  ｜  发布 /cmd_vel 速度指令
+模块三｜第3课    11.3 ROS2 使用方法
+发布流程
+1
+确认 transfer_ros2 运行
+2
+APP 开启自主模式
+3
+发布 /cmd_vel
+4
+机器人执行运动
+发布命令示例
+›_  ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "
+    {linear: {x: 0.2, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}"
+指令含义（当前示例）
+• 当前示例：向前低速运动
+• linear.x = 0.2 m/s
+• linear.y = 0.0
+• angular.z = 0.0
+与 ROS1 的区别
+• rostopic pub   →   ros2 topic pub
+• geometry_msgs/Twist
+  → geometry_msgs/msg/Twist
+• 其余运动控制逻辑保持一致
+运行命令后，传输程序会订阅该话题，并将其转为 UDP 指令消息发给运动主机。
+⚠  调试时请保持低速、留足安全空间
+12/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide13.xml =====
+工业 AI 教育系列课程
+ROS1 与 ROS2版本管理
+Lite3 专业版开发环境同时支持 ROS1（Noetic）与 ROS2（Humble）。在进行后续实验前，
+请先查看并确认当前 ROS 版本，必要时按规范流程切换到目标版本并重启生效。
+查看当前版本
+1
+查看当前环境
+查看当前生效的 ROS 版本（ROS1 或 ROS2）及相关环境信息。
+2
+确认当前工作空间
+确认当前使用的工作空间路径与环境配置是否与当前版本匹配。
+3
+准备后续实验
+确认无误后，准备进入对应版本的开发环境，开展后续实验操作。
+切换版本与注意事项
+1
+选择目标版本
+根据实验需求，选择目标版本（ROS1 或 ROS2）。
+2
+执行切换脚本/命令
+执行系统提供的切换脚本或命令，切换环境配置。
+3
+重启系统生效
+重启系统以使环境变量与依赖配置生效。
+4
+进入对应开发环境
+进入目标版本的开发环境，验证版本与环境是否正确。
+⚠  注意：ROS1与ROS2不要同时混用；切换后需重启验证
+● ● ●
+● ● ●
+ROS1（Noetic）
+• 稳定成熟，工具链丰富
+• 适用于存量项目与教学基础实验
+• 默认通信中间件：ROS1 Master + TCPROS
+↔
+● ● ○
+● ● ○
+ROS2（Humble）
+• 架构现代，性能与实时性更优
+• 适用于新项目与复杂场景开发
+• 默认通信中间件：DDS（如 Fast DDS）
+13/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide14.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+上机实操：深度相机检测与启动
+01
+打开工具—在感知主机终端执行 realsense-viewer。
+02
+确认设备—左侧栏目显示 Intel RealSense D435i。
+03
+查看设备信息—点击 Info 页面，
+记录固件版本与 librealsense 版本。
+04
+测试图像—开启 Stereo Module 和 RGB Camera，
+验证深度图与彩色图是否正常。
+05
+启动ROS服务—根据当前 ROS 版本，
+启动对应的 realsense 或 realsense_ros2 服务。
+预期结果清单
+✓
+设备识别正常
+✓
+信息记录完整
+✓
+深度图正常
+✓
+RGB图正常
+✓
+ROS服务已启动
+♢  安全提醒
+本节只进行相机检测
+与服务启动，不发布
+任何运动控制指令。
+14/15
+｜具身智能实训课程体系
+
+===== ppt/slides/slide15.xml =====
+Lite3 专业版课程包
+模块三 · 深度相机
+工业 AI 教育系列课程
+模块三  ｜  课时2
+实操作业与验收要求
+截图1：设备识别
+RealSense Viewer 识别到
+D435i 设备的界面
+截图2：版本信息
+Info 页面中的固件版本、
+librealsense 版本等信息
+截图3：图像测试
+开启 Stereo 与 RGB 后的
+深度图和彩色图界面
+截图4：服务状态
+realsense 或 realsense_ros2
+服务状态运行截图
+▣  附加材料（如有异常必附）
+• 异常现象说明      • 排查步骤记录      • 最终处理结果
+◎  验收标准
+•
+能识别 Intel RealSense D435i 设备
+•
+能成功打开深度图与RGB彩色图
+•
+记录信息完整
+•
+ROS服务状态正常
+•
+作业结构规范，内容清晰，可复现
+▣  下一课预告
+模块三 第3课：运动通信功能包
+学习UDP通信与运动控制接口，
+构建感知—运动闭环。
+15/15
+｜具身智能实训课程体系

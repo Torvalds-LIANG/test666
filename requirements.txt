@@ -1,0 +1,9 @@
+# 运行依赖（核心功能全部可用）
+numpy>=2.0
+PyYAML>=6.0
+matplotlib>=3.8
+pillow>=10.0
+# 开发/测试
+pytest>=8.0
+# 可选：MuJoCo 3D/物理后端（不装也能用全部核心功能，仅 backend=mujoco 不可用）
+# mujoco>=3.2

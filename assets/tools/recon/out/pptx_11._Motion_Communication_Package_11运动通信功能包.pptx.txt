@@ -1,0 +1,674 @@
+
+===== ppt/slides/slide1.xml =====
+—— 
+让工业更智能，让客户更成功
+ ——
+股票代码：
+688777.SH    SUPCON.SW
+运动通信功能包
+具身智能实训课程包 ·绝影 
+Lite3 
+专业版四足机器人套件(模块三 ·
+3
+.
+3
+)
+
+===== ppt/slides/slide2.xml =====
+工业AI · 智能驱动未来
+课程目标与课程位置
+模块三｜第3课
+1
+第1课
+感知系统概述与开发准备
+2
+第2课
+深度相机
+3
+第3课
+运动通信功能包
+4
+第4课
+识别跟随功能包
+知识目标
+•  理解ROS与UDP通信关系
+•  掌握核心话题接口
+技能目标
+•  能够查看通信服务
+•  读取话题并发布/cmd_vel
+   控制指令
+规范目标
+•  在空旷场地完成调试
+•  熟悉软急停与自主模式
+   安全要求
+｜具身智能实训课程体系
+02
+
+===== ppt/slides/slide3.xml =====
+工业AI · 智能驱动未来
+本课学习路线
+模块三｜第3课
+1
+通信架构认知
+2
+ROS接口总览
+3
+UDP通信基础
+4
+ROS1调试方法
+5
+ROS2调试方法
+6
+</>
+程序结构说明
+7
+上机实操与作业
+｜具身智能实训课程体系
+03
+
+===== ppt/slides/slide4.xml =====
+工业AI · 智能驱动未来
+功能介绍
+运动通信功能包是什么？
+运动通信功能包实现了 ROS 与 UDP 消息之间的双向转换，作为感知与运动之间的通信桥梁。
+手柄APP
+感知主机
+Jetson Xavier NX
+运动主机
+RK3588
+UDP
+UDP
+ROS 接口（在感知主机上）
+发布话题
+/leg_odom
+（腿部里程计）
+/imu/data
+（IMU 数据）
+/joint_states
+（关节状态）
+订阅题
+/cmd_vel
+（运动指令）
+• 运动通信功能包将运动主机上传的 UDP 状态数据转换为 ROS 话题发布，并把 /cmd_vel 指令封装为 UDP 消息发送至运动主机。
+• 手柄 APP 通过 UDP 向感知主机发送控制指令，可远程使能或禁用相关 AI 功能，并接收系统状态反馈。
+｜具身智能实训课程体系
+04
+
+===== ppt/slides/slide5.xml =====
+工业AI · 智能驱动未来
+Lite3运动通信系统架构
+模块三｜第3课
+手柄APP
+发送控制指令
+使能/禁用 AI 功能
+感知主机
+Jetson Xavier NX
+运行感知算法
+通信与协议转换
+运动主机
+RK3588
+执行运动控制
+步态规划与控制
+Lite3 专业版四足机器人
+UDP
+UDP
+运动控制指令
+i
+通信协议：UDP（用户数据报协议）        通信特点：低延迟、高实时性、适合机器人运动控制与感知数据传输
+｜具身智能实训课程体系
+05
+
+===== ppt/slides/slide6.xml =====
+工业AI · 智能驱动未来
+ROS通信接口总览
+模块三｜第3课
+运动通信功能包将运动主机上传的 UDP 状态数据转换为 ROS 话题发布，并将 ROS 控制话题转换为 UDP 控制指令下发。
+发布话题
+（运动主机 →
+感知主机）
+◎
+/leg_odom
+腿部里程计
+消息类型：
+nav_msgs::Odometry
+◎
+/imu/data
+IMU 数据
+消息类型：
+sensor_msgs::Imu
+◎
+/joint_states
+关节数据
+消息类型：
+sensor_msgs::JointState
+订阅话题
+（感知主机 →
+运动主机）
+◎
+/cmd_vel
+速度指令
+消息类型：
+geometry_msgs::Twist
+运动主机（Lite3）
+UDP 状态数据
+（上传）
+UDP 控制指令
+（下发）
+UDP 通信链路
+感知主机（Jetson）
+i
+通过上述标准化的 ROS 接口，感知主机可实时获取机器人状态信息，并向运动主机下发控制指令，便于二次开发与系统集成。
+｜具身智能实训课程体系
+06
+
+===== ppt/slides/slide7.xml =====
+工业AI · 智能驱动未来
+UDP底层通信基础
+模块三｜第3课
+1  关键说明
+///
+Lite3 与运动主机通信采用 UDP 协议，以小端字节序存放原始数据；开发者向运动主机发送消息时，目标端口为 43893。
+2  数据结构概念
+///
+简单指令（Simple Command）
+使用 CommandHead 结构，携带紧凑的控制信息。
+▤→
+CommandHead（固定长度）
+cmd_id    seq    Length    CRC16
+ 1B       2B      2B        2B
+复杂指令（Complex Command）
+在 CommandHead 后可携带浮点型运动数据，如速度指令等。
+▤
+→
+CommandHead（固定长度）
+cmd_id    seq    Length    CRC16
+ 1B       2B      2B        2B
+数据负载（可变长度）
+浮点数（float32）
+运动数据、加速度、角速度等
+3  通信过程
+///
+开发者/感知主机
+（手柄APP/感知主机）
+UDP 数据报
+简单指令 / 复杂指令
+运动主机
+（RK3588）
+UDP发送
+UDP接收
+默认上报（UDP）：运动主机默认向感知主机上报状态数据
+教学提示
+本页为原理理解内容，实际开发中后续主要通过 ROS 接口进行操作，无需直接处理 UDP 报文
+。
+｜具身智能实训课程体系
+07
+
+===== ppt/slides/slide8.xml =====
+工业AI · 智能驱动未来
+从 /cmd_vel 到机器狗运动
+模块三｜第3课
+①  ROS 侧
+/cmd_vel 话题
+● ● ●
+● ● ●
+geometry_msgs::Twist
+②  通信程序
+message_transformer
+>_
+• 订阅 /cmd_vel
+• 转换为 UDP 指令
+③  运动主机
+运动控制程序
+• 接收 UDP 指令
+• 解析并生成关节/步态命令
+④  Lite3 机器狗
+运动执行
+订阅
+UDP
+执行
+geometry_msgs::Twist 消息（控制含义）
+运动方向与坐标说明
+➜
+linear.x
+前向速度（m/s），向前为正
+➜
+linear.y
+侧向速度（m/s），向左为正
+↻
+angular.z
+转向角速度（rad/s），左转为正
++x
+前向
++y
+左向
++yaw
+左转为正
+i
+通信程序订阅 ROS 侧的 /cmd_vel 话题，接收 geometry_msgs::Twist 运动指令，转换为 UDP 协议的运动命令并发送给运动主机，由运动主机解析并执行。
+｜具身智能实训课程体系
+08
+
+===== ppt/slides/slide9.xml =====
+工业AI · 智能驱动未来
+ROS1｜通信服务管理
+模块三｜第3课
+11.2 ROS1 使用方法
+服务管理命令
+///
+>_
+sudo systemctl status transfer
+查看状态
+>_
+sudo systemctl start transfer
+启动服务
+>_
+sudo systemctl stop transfer
+停止服务
+>_
+journalctl -fu transfer
+查看运行日志
+状态说明与示例
+///
+• 当状态为 active (running) 时，通信功能可直接使用。
+• 当状态为 inactive (dead) 时，请先启动服务。
+i
+操作提示：在进行主题通信调试（topic 调试）或运动控制测试前，请务必确认 transfer 通信服务处于运行状态。
+｜具身智能实训课程体系
+09
+
+===== ppt/slides/slide10.xml =====
+工业AI · 智能驱动未来
+ROS1｜读取机器人状态话题
+模块三｜第3课
+11.2 ROS1 使用方法
+常用查看命令
+///
+>_
+rostopic info /imu/data
+>_
+rostopic echo /imu/data
+>_
+rostopic info /leg_odom
+>_
+rostopic echo /joint_states
+常用状态话题与消息类型
+///
+◎
+/imu/data
+IMU 数据
+消息类型：
+sensor_msgs/Imu
+◎
+/leg_odom
+腿部里程计
+消息类型：
+nav_msgs/Odometry
+◎
+/joint_states
+关节状态
+消息类型：
+sensor_msgs/JointState
+话题查看示例（左：rostopic info 查看元数据｜右：rostopic echo 实时数据）
+///
+运动主机（Lite3）
+i
+操作提示：先确认 transfer 服务处于 active 状态；建议先查看 /imu/data，再查看 /joint_states 与 /leg_odom；数据滚动输出时可使用 Ctrl+C 结束。
+中控教育｜具身智能实训课程体系
+10
+
+===== ppt/slides/slide11.xml =====
+工业AI · 智能驱动未来
+ROS1｜发布 /cmd_vel 速度指令
+模块三｜第3课
+11.2 ROS1 使用方法
+①  APP起立并开启自主模式
+②  ROS1 发布 /cmd_vel
+③  通信程序转换为 UDP 指令
+④  运动主机执行控制
+自主模式：开启
+>_
+使用 rostopic 发布速度指令
+封装并发送 UDP 指令
+解析指令并驱动执行器
+/cmd_vel 指令示例
+rostopic pub -r 10 /cmd_vel geometry_msgs/Twist  '{linear: {x: 0.2, y: 0.0, z: 0.0},
+                         angular: {x: 0.0, y: 0.0, z: 0.0}}'
+指令字段含义（geometry_msgs/Twist）
+➜
+linear.x：前向速度
+➜
+linear.y：侧向速度
+↻
+angular.z：转向角速度
+ⓘ
+其余字段本实验不使用
+验证效果
+◎  预期现象：
+    机器人以低速稳定前进
+⚠  安全提示
+请在空旷区域调试；遇到紧急情况及时按下软急停或关闭自主模式。
+｜具身智能实训课程体系
+11
+
+===== ppt/slides/slide12.xml =====
+工业AI · 智能驱动未来
+ROS1｜完整运动验证流程
+模块三｜第3课
+11.2 ROS1 使用方法
+1
+确认 transfer
+服务运行
+确保 transfer 服务处于运行状态。
+2
+查看状态话题
+订阅并查看至少 2 类状态话题数据。
+3
+机器人起立
+通过 APP 或按键使机器人完成起立。
+4
+APP 开启
+自主模式
+在 APP 中切换到自主模式并确认生效。
+5
+发布低速
+/cmd_vel 指令
+发布低速 /cmd_vel 指令控制机器人运动。
+6
+观察运动并
+停止测试
+观察运动效果，确认无异常后停止测试。
+✓  验收标准
+✓
+成功读取至少 2 类状态话题
+✓
+成功发布 /cmd_vel 指令
+✓
+机器人完成前进 / 侧移 / 转向中的至少一种动作
+✓
+测试结束后正确停止并恢复安全状态
+安全要求
+在开阔
+4
+平整区域进行测试，
+清除周围障碍物。     
+与机器人保持安全距离，避免人体或设备干扰。     
+必要时使用软急停（APP 急停或按键急停）。
+i
+教学建议：教师可采用 2—3 人一组方式完成上机验证。
+｜具身智能实训课程体系
+12
+
+===== ppt/slides/slide13.xml =====
+工业AI · 智能驱动未来
+ROS2｜通信服务与话题查看
+模块三｜第3课
+11.3 ROS2 使用方法
+ROS2 服务管理
+///
+>_
+sudo systemctl status transfer_ros2
+查看状态
+>_
+sudo systemctl start transfer_ros2
+启动服务
+>_
+sudo systemctl stop transfer_ros2
+停止服务
+>_
+journalctl -fu transfer_ros2
+查看运行日志
+◎  active (running) 可直接使用；
+    inactive (dead) 需先启动服务。
+话题查看命令
+///
+>_
+ros2 topic info /imu/data
+查看话题信息
+>_
+ros2 topic echo /imu/data
+查看话题数据
+>_
+ros2 topic info /joint_states
+查看话题信息
+>_
+ros2 topic echo /leg_odom
+查看话题数据
+◎
+/imu/data
+IMU 数据
+◎
+/joint_states
+关节状态
+◎
+/leg_odom
+腿部里程计
+i
+ROS2 与 ROS1 的查看思路一致，主要差异在命令前缀由 rostopic 变为 ros2 topic。
+｜具身智能实训课程体系
+13
+
+===== ppt/slides/slide14.xml =====
+工业AI · 智能驱动未来
+ROS2｜发布 /cmd_vel 速度指令
+模块三｜第3课
+11.3 ROS2 使用方法
+发布流程
+///
+①
+ 确认 transfer_ros2 运行
+②  
+ APP 开启自主模式
+③
+ 发布 /cmd_vel
+④ 
+机器人执行运动
+发布命令示例
+///
+>_  ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist  "
+    {linear: {x: 0.2, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}"
+指令含义（当前示例）
+• 当前示例：向前低速运动
+• linear.x = 0.2 m/s
+• linear.y = 0.0
+• angular.z = 0.0
+与 ROS1 的区别
+• rostopic pub   →   ros2 topic pub
+• geometry_msgs/Twist   →
+  geometry_msgs/msg/Twist
+• 其余运动控制逻辑保持一致
+i
+运行命令后，传输程序会订阅该话题，并将其转为 UDP 指令消息发给运动主机。
+⚠  调试时请保持低速、留足安全空间
+｜具身智能实训课程体系
+14
+
+===== ppt/slides/slide15.xml =====
+工业AI · 智能驱动未来
+ROS1 / ROS2 通信操作对照
+模块三｜第3课
+11.4 程序结构说明
+ROS1
+///
+ROS2
+///
+>_
+sudo systemctl status transfer
+服务状态查看
+>_
+sudo systemctl start transfer
+启动服务
+>_
+rostopic info /imu/data
+查看话题信息
+>_
+rostopic pub -r 10 /cmd_vel
+geometry_msgs/Twist ...
+发布速度指令
+>_
+sudo systemctl status transfer_ros2
+服务状态查看
+>_
+sudo systemctl start transfer_ros2
+启动服务
+>_
+ros2 topic info /imu/data
+查看话题信息
+>_
+ros2 topic pub -r 10 /cmd_vel
+geometry_msgs/msg/Twist ...
+发布速度指令
+VS
+核心差异总结
+///
+①
+命令前缀：
+rostopic  →  ros2 topic
+②
+服务名称：
+transfer  →  transfer_ros2
+③
+Twist 类型：
+geometry_msgs/Twist  →  geometry_msgs/msg/Twist
+教学结论：
+ROS1 与 ROS2 的通信思路一致，主要差异体现在命令格式与接口命名。
+｜具身智能实训课程体系
+15
+
+===== ppt/slides/slide16.xml =====
+工业AI · 智能驱动未来
+ROS1｜程序结构说明
+模块三｜第3课
+11.4 程序结构说明
+ROS1 功能包目录示意
+///
+transfer/
+│
+├─ src/
+│   ├─ nx2app.cpp
+│   ├─ qnx2ros.cpp
+│   └─ ros2qnx.cpp
+├─ launch/
+│   └─ transfer.launch
+└─ CMakeLists.txt
+核心源文件职责
+///
+1. nx2app.cpp
+⌁
+负责感知主机与 APP 之间的 UDP 通信
+2. qnx2ros.cpp
+☁
+接收运动主机状态数据，并转换为 ROS 话题发布
+3. ros2qnx.cpp
+➤
+订阅 ROS 控制话题，并转换为 UDP 指令下发给运动主机
+状态上行
+控制下行
+ROS1 数据流理解
+///
+▤  运动主机状态数据
+</>  qnx2ros.cpp
+🔊  ROS 话题发布
+⌁  /cmd_vel 控制话题
+</>  ros2qnx.cpp
+➤  UDP 指令下发
+本页重点不是源码细节，
+而是理解各文件在通信链路中的功能定位。
+｜具身智能实训课程体系
+16
+
+===== ppt/slides/slide17.xml =====
+工业AI · 智能驱动未来
+ROS2 程序结构与消息闭环
+模块三｜第3课
+11.4 程序结构说明
+ROS2 核心文件
+///
+①  Jetson2App.cpp
+负责感知主机与 APP 间的 UDP 通信
+②  MotionReceiver
+接收运动主机状态数据，并发布 ROS2 话题
+③  MotionSender
+订阅 ROS2 控制话题，并发送 UDP 控制指令
+ⓘ MotionReceiver 和 MotionSender 属于 Jetson2Motion.cpp
+目录结构（示例）
+///
+transfer_ros2/
+├─ src/
+│  ├─ Jetson2App.cpp
+│  └─ Jetson2Motion.cpp
+└─ launch/ ...
+状态上行—控制下行闭环
+///
+①
+运动主机
+（RK3588）
+②  MotionReceiver
+ROS2 话题：
+• /imu/data
+• /joint_states
+• /leg_odom
+感知 / 决策节点
+③  MotionSender
+状态上报
+（UDP）
+/cmd_vel
+控制话题
+UDP
+控制指令
+i
+教学理解：ROS2 版本在整体通信思路上与 ROS1 一致，只是在程序命名和消息接口形式上采用 ROS2 规范。理解该闭环，是后续识别跟随功能包运行机制的基础。
+｜具身智能实训课程体系
+17
+
+===== ppt/slides/slide18.xml =====
+工业AI · 智能驱动未来
+上机实操、作业验收与下一课预告
+模块三｜第3课   综合实践
+上机实操任务
+1
+确认当前
+ROS 版本
+确认当前使用的 ROS1 或 ROS2 版本信息。
+2
+确认通信服务
+运行状态
+检查通信服务节点是否正常运行。
+3
+读取至少 2 类
+状态话题
+查看话题数据，至少包含 2 类状态信息。
+4
+发布低速
+/cmd_vel 指令
+通过发布 /cmd_vel 指令控制机器人低速运动。
+5
+验证前进 / 侧移 /
+转向中的至少一种动作
+观察并验证机器人完成至少一种预期动作。
+6
+正确停止机器人
+并恢复安全状态
+发送停止指令，确认机器人已停止并恢复安全状态。
+作业与验收要求
+✓
+服务状态截图（ROS1 或 ROS2）
+✓
+至少 2 类状态话题查看截图
+✓
+/cmd_vel 指令发布记录
+✓
+机器人运动效果记录
+✓
+安全检查与异常情况说明
+🏆  完成以上内容，即可判定本课实操达标。
+安全要求
+在开阔平整区域测试
+保持人员与设备安全距离
+必要时使用软急停
+下一课预告
+第4课：识别跟随功能包
+• 人体识别与目标选择
+• 跟随控制逻辑
+• 感知—通信—执行综合闭环
+｜具身智能实训课程体系
+18

@@ -1,0 +1,2 @@
+         500 b'0' usr/local/bin/game2
+        5028 b'0' opt/game2/readme.md

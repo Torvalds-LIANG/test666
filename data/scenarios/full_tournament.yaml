@@ -1,0 +1,24 @@
+# 完整策略库锦标赛：全部内置策略两两对战（示例，手动裁剪策略列表以控制耗时）
+# 用法：python -m lite3_arena tournament --config data/scenarios/full_tournament.yaml --out results/tournaments/full
+strategies:
+  - {id: hold_center, display_name: 守中}
+  - {id: keep_distance, display_name: 控距}
+  - {id: orbit, display_name: 环绕}
+  - {id: bulldoze, display_name: 直线压迫}
+  - {id: feint_bait, display_name: 佯攻诱骗}
+  - {id: herd_edge, display_name: 驱赶出界}
+  - {id: edge_guard, display_name: 边界防守}
+  - {id: tail_chase, display_name: 绕后}
+  - {id: mirror, display_name: 镜像}
+  - {id: panic_evader, display_name: 过度反应}
+  - {id: pid_chaser, display_name: PID 追踪}
+  - {id: fsm_bait, display_name: 状态机诱骗}
+  - {id: random_walk, display_name: 随机游走}
+arena_ids: [square_3m, square_4m, circle_4m, octagon_5m, lshape, hourglass, dumbbell]
+seeds_per_pair: 6
+sensors: [ideal, realistic, harsh]
+rules: official_corrected
+spawn: symmetric
+seed_base: 2000
+max_workers: 0
+save_replays: false

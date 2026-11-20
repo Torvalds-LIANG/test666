@@ -1,0 +1,549 @@
+
+===== ppt/slides/slide1.xml =====
+—— 
+让工业更智能，让客户更成功
+ ——
+股票代码：
+688777.SH    SUPCON.SW
+高阶运动控制应用实操
+具身智能实训课程包 ·绝影 
+Lite3 
+四足机器
+狗套件(模块一 ·
+2
+.
+4
+)
+
+===== ppt/slides/slide2.xml =====
+工业AI·智能驱动未来
+课程目标与课程位置
+模块二 | 第4课
+1
+第1课
+运动控制基础原理讲解
+2
+第2课
+基础运动控制配置实践
+3
+第3课
+进阶运动控制算法开发
+4
+第4课
+高阶运动控制应用实践
+知
+知识目标
+•  理解运动控制算法从程序开发到机器人实际动作执行的完整验证流程。
+•  理解关节状态、算法计算结果与机器人实际运动表现之间的关系。
+技
+技能目标
+•  能够完成运动控制程序配置、运行、状态观察与动作验证。
+•  能够基于 Lite3 运动控制 SDK 对自定义动作或控制效果进行综合测试。
+规
+规范目标
+•  严格按照“程序检查—机器人状态确认—动作调试—结果记录”的顺序开展实操。
+•  发生异常、失控或动作偏差时立即停止测试并检查程序与机器人状态。
+◇  完成模块二后，进入模块三：深度相机感知系统
+| 具身智能实训课程体系
+
+===== ppt/slides/slide3.xml =====
+-服务名称：tran
+sfer
+-启动/停止：sudo systemctl start/stop transfer
+-状态监控：sudo systemctl status 
+transfer
+(需显示
+active)
+-日志监控：journalctl
+-fu transfer
+ROS
+版本管理与运动通信节点适配
+-服务名称：transfer_ros2
+-启动/停止：sudo systemctl start/stop transfer_ro
+s2
+-状态监控：sudo systemctl status transfer_ros2
+ROS1
+通信节点服务(Ubuntu
+20.04)
+ROS2
+通信节点服务(
+Foxy/Humble)
+Oct  2710:00:01  transfer_node[12345]:[INF0] [1698372001.234567890]:Connected
+to
+ROS
+master
+at
+http:
+//localhost:11311
+Oct
+2710:00:02
+transfer_node
+[
+123
+45
+]
+:
+[INFO]
+[1698372002.345678901]:Publishing to /cmd_vel and subscribing to /odom
+Oct
+2710:00:02
+transfer_node
+[12345]:[INF0] [1698372002.45
+6789012]:UDP
+Bridge
+established
+on
+port
+9090.
+Oct
+2710:00:01
+transfer
+_
+node
+[12345]:[
+INF
+0][1698372001.123456789]
+:
+ROS
+1
+Transfer
+Node
+Initialized
+.
+Loaded
+:
+loaded
+(/
+Lib
+/
+systemd
+/
+system
+/
+transfer
+.
+service
+;     
+enabled
+;
+vendor
+preset
+:
+enabled
+)
+Active
+:
+active
+(
+running
+)
+since
+Mon
+  2023-10-2710:00:00  
+CST
+;1h
+20
+min
+ago
+Oct
+2710:00:0
+0  
+systemd
+[1]:
+Started
+ROS
+1
+Communication
+Node
+Service
+.
+transfer.se
+rvice
+-ROS1
+Communication
+Node
+Service
+L12345   /opt/ros/noetic/lib/transfer/transfer_node
+CGroup:/system.slice/transfer.se
+rvice
+$sudo
+systemctl
+status
+transfer
+Main
+PID
+:12345(
+transfer
+_
+node
+)
+Tasks
+:3(
+limit
+:4915)
+Memory:128.0M
+
+===== ppt/slides/slide4.xml =====
+/
+cmd
+vel
+速度话题控制结构与
+Twist
+消息解算
+安全与模式约束：
+下发/cmd
+vel话题指令前，机器狗必须处于起立状态，并且在APP 设置中已开启“自主
+模式”。
+angular.z:
+ 控制偏航旋转 (r
+ad/s)	(正值左转，负值右转)         
+angular.x/y:
+忽略(依靠底层自稳
+系统控制俯仰与横滚)
+$rostopic  pub 
+ /cmd_vel
+ geometry_insgs/Twist
+底层自适应：
+底盘算法自动代偿地形倾斜，保持机身水平。
+linear.y:
+ 控制左右侧滑 (m/s) (正值向左，负值向右)
+linear.x:
+ 控制前后平移(m/s) 
+(正值向前，负值向后)
+控制周期与自稳
+(Control)
+超时保护：
+指令中断自动悬停。
+高频下发：
+需保证指令连续性。
+线速度X/Y(Linear)
+角速度Z(Angular)
+
+===== ppt/slides/slide5.xml =====
+ROS-UDP消息双向桥接机制
+·数据源：
+底层运动控制器以50Hz/100Hz 高频上报UDP 二进制状态包。
+·
+解析映射：
+进行反序列化解码。
+·
+ROS
+话题发布：/
+leg
+odom (腿部里程计) 
+|/imu/data (机身姿态) |/joint
+ states(12关节状态)
+·
+数据源：
+上层算法节点发布/cmd
+ vel(Twist) 等标准ROS 控制话题。
+·
+UDP
+穿透：
+将二进制指令高频推送到运动主机的目标端口43893。
+·
+打包封装：
+拦截话题并打包为专有控制协议包。
+下行控制路由通道
+(Top-Down)
+上行数据转发通道
+(Bottom-Up)
+message_transformer_cpp
+
+===== ppt/slides/slide6.xml =====
+NVIDIA DeepStream框架。零拷贝硬解H.264 
+编码，输出720p@30fps 高清图像。
+YOLOv8 神经网络人体
+检测模型。依托TensorRT引擎，识别帧率达20fps,追踪帧率达10fps。
+人体识别跟随系统
+架构与技术栈
+解算目标检测框像素坐 标，输出跟随误差指令至底盘控制器。
+接入广角相机RTSP实时视频流服务。
+2.DeepStream硬件解码
+3.TensorRT深度识别
+192.168.1.120:8554/test
+4.目标追踪与跟随
+1.RTSP视频拉流
+测试地址：rtsp://
+TensorRT    
+Inference Engine
+GPU
+Memory 
+(Zero-copy
+)
+(Hardware
+Decode)
+H.264 
+Data
+NVDEC
+5
+D000
+wuunuu
+
+===== ppt/slides/slide7.xml =====
+识别跟随控制逻辑与动态距离速度调整策略
+>2.0m 
+(远距离快速追赶区):
+ 防丢
+失追赶，设定安全范围内的最大    linear.x速度快速拉近。
+0.8m～2.0m 
+(中距离动态调节区):
+根据距离偏差平滑调整接近速度，等比例缩放linear.x,保持柔性跟随。
+<0.8m 
+(近距离防碰撞区):
+安全触发，强制停止(linear.x=0
+), 可原地调整偏航。
+指令解算：
+将像素偏差作为
+ PID控制器的输入，动态解算angular.z,控制机器狗左右转向对准
+目标。
+逻辑原理：
+提取YOLOv8 检测框中心坐标，计算目
+标质心在画面X 轴(水平方向)的像素偏差。
+距离速度梯度控制(Distance-Speed
+Gra
+dient)
+方位偏航调节
+(Yaw
+Control)
+X 轴像素偏差
+Camera FOV
+
+===== ppt/slides/slide8.xml =====
+阶段识别跟随与速度控制核心脚本解析
+3
+基于像素偏差与距离估
+算
+的
+Twist
+运动学
+解算
+4
+分段速度控制(防撞/平
+滑/追赶)逻辑分支
+rospy
+.init_
+node(
+'ai_follow_co
+ntroller'
+,anonymous=True)
+cmd_pub  =rospy
+.Publishe
+r('
+/cmd_vel
+',Twist,  
+queue_
+si
+ze=10) 
+vel_
+msg
+=
+Twist
+()
+2
+YOLOv8
+检测框质
+心坐标计算
+vel
+_
+msg
+.
+linear
+.x
+= 
+0.0
+elif
+0.8 
+<=
+d
+istance
+<=
+2.0:
+1
+ROS/cmd
+vel
+vel_msg.linear.x   =Kp_dist*(distance
+-
+0.8)
+vel_msg.angular.z
+=-
+Kp_yaw
+*
+yav_error
+yaw
+_
+error
+  =
+center
+_x    -
+FRAME
+_
+CENTER
+_X
+速度发
+布者节点初始
+化
+f
+rom
+geometry
+_
+msgs
+.
+msg
+import
+Twist
+distance
+= 
+estimate
+_ 
+distance
+(
+box
+)
+center_y
+=(
+box
+[
+1]+
+box
+[3])/2
+center
+_x
+=(
+box
+[0]+
+box
+[
+2])/2
+vel_msg.linear.x   
+=MAX_SPEED
+cmd_pub. 
+pub
+lish
+(vel_ms
+g)
+box
+=[
+x1,y1,
+x2,y2]
+if
+distance
+<
+0.8:
+import
+rospy
+else:
+
+===== ppt/slides/slide9.xml =====
+·
+前置准备：
+启动机器狗站立，在手柄APP 控制面板中手动切换至“自主模式”。
+·
+实操操作：
+打开终端，通过 rostopic pub/cmd
+ vel
+指令发布不同的线速度 (linear.x,linear.y) 
+与角速度(angular.z)。
+·验证指标：
+观察底盘响应，验证机器狗的前后平移、横向侧滑与定点转弯控制是否平滑且符合Twist
+参数预期。
+·
+前置准备：
+确保transfer服务正常运行 (Active状态)。
+·
+实操操作：
+运行基于DeepStream+YOLOv8的识别跟随功能包。
+·验证指标：
+画面中成功框选目标并输出20fps识别率；目标横向移动时完成转向对准；目标远近移
+动时执行防撞停止与动态调速的闭环跟随。
+阶段实操演练任务
+任务一：/cmd
+vel
+速度话题底层控制演练
+任务二：AI人体自动识别与闭环跟随实验
+
+===== ppt/slides/slide10.xml =====
+工程调试与高阶应用排错指南
+故障现象
+根本原因分析
+官方标准解决方案
+下发/
+cmd
+vel
+话题
+后，机器狗原地不动
+无响应
+1.transfe
+r服务未启动或崩溃。
+2.机器狗处于手动遥控模式，
+未将
+控制权交出。
+1.终端检查
+sudo
+systemct
+l
+status
+transfer,必须显示active。
+2.在官方配套
+APP
+界面中点击
+开启
+“自主模式”。
+识别跟随功能包启动
+报错，
+提示
+RTSP
+视
+频流连接失败
+1.运动主机上的
+RTSP
+推
+流服务异
+常。
+2.
+IP或端口配置不匹配。
+1.检查运动主机RTS
+P进程状态。
+2.检查代码配置，
+ 严格确认拉流地址
+为：rtsp://192.168.1.120:
+8554/test。
+机器狗跟随过程中目
+标频繁丢失，或者跟
+错目标(多人环境)
+1.实验室光照剧烈变化、
+逆光或目
+标被严重遮挡。
+2.多人目标干扰导
+致Tracker漂移。
+1.在开阔、光照均匀、无严重逆光的
+场景下进行实验。
+2.在上位机识别监控界面中，
+手
+动点
+选指定目标进行
+Tracker
+的重新锁
+定。
+
+===== ppt/slides/slide11.xml =====
+下节看点：
+开启PPT 3.1《激光SLAM建图理论与实操》。我们将启动多型号
+3D 激光雷达，利用ROS 框架构建实验室高精度三维点云地图，踏入具身智能环境建图的深水区
+即将进入：
+【模块三：激光雷达SLAM建图、自主导航避障理论与实操】
+下一模块预告
+2.1运动原理：
+掌握
+12自由度构   型、底层安全保护与高频日志。
+2.2基础控制：
+打通平地/越障步态 切换及多维交互链路。
+2.3
+SDK算法：
+深入1ms 高频闭环、
+关节API与IMU 自适应补偿。
+2.4高阶应用：
+成功贯通R
+OS-UDP  43893桥接与YOLOv8 精准闭环跟随。
+本章小结与【模块二：运动控制全体系】总结
+模块二全体系知识闭环复盘

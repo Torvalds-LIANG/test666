@@ -1,0 +1,156 @@
+14 layers in manifest
+layer01 9fc304cfd812 size=   80,420,352 members=  3,518 files_sum=   77,868,081   0.1s 
+        top: {'usr': 2748, 'var': 571, 'etc': 175, 'run': 5, 'root': 3, 'bin': 1, 'boot': 1, 'dev': 1, 'home': 1, 'lib': 1, 'lib32': 1, 'lib64': 1}
+layer02 129743fa1113 size=   27,603,968 members=  2,264 files_sum=   25,983,098   0.1s 
+        top: {'usr': 1888, 'etc': 302, 'var': 74}
+layer03 db5886a324b3 size=7,969,357,824 members= 79,020 files_sum=7,913,356,002   2.4s 
+        top: {'opt': 79020}
+layer04 77c5bc786305 size=        1,024 members=      0 files_sum=            0   0.0s 
+        top: {}
+layer05 096352da4b15 size=        1,536 members=      1 files_sum=            0   0.0s 
+        top: {'workspace': 1}
+layer06 2496c2680fae size=  251,033,600 members=  8,964 files_sum=  244,320,191   0.6s L06
+        top: {'opt': 8961, 'tmp': 2, 'workspace': 1}
+layer07 c2fd827ce081 size=  252,876,800 members=      8 files_sum=  252,864,718   0.0s L07
+        top: {'usr': 3, 'opt': 3, 'etc': 2}
+layer08 262d2636e92d size=       20,480 members=      2 files_sum=       12,548   0.0s L08
+        top: {'opt': 2}
+layer09 ba665145dd3d size=      307,200 members=     20 files_sum=      281,954   0.0s L09
+        top: {'usr': 12, 'var': 6, 'opt': 2}
+layer10 6bfb0acee36d size=       30,720 members=      3 files_sum=       19,001   0.0s L10
+        top: {'opt': 3}
+layer11 70986ca2487e size=    5,632,000 members=    157 files_sum=    5,479,830   0.0s L11
+        top: {'var': 70, 'usr': 64, 'etc': 22, 'opt': 1}
+layer12 f63d542a3751 size=      942,080 members=      5 files_sum=      927,209   0.0s L12
+        top: {'usr': 3, 'var': 1, 'opt': 1}
+layer13 53b3b7d5b04a size=       10,240 members=      2 files_sum=        5,528   0.0s L13
+        top: {'usr': 1, 'opt': 1}
+layer14 f0484bda8bde size=       30,720 members=      3 files_sum=       17,708   0.0s L14
+        top: {'opt': 2, 'etc': 1}
+
+=== interest scan across layer listings ===
+
+-- layer_01_9fc304cfd812_toplevel.txt: 0 hits
+
+-- layer_02_129743fa1113_toplevel.txt: 0 hits
+
+-- layer_03_db5886a324b3_toplevel.txt: 0 hits
+
+-- layer_04_77c5bc786305_toplevel.txt: 0 hits
+
+-- layer_05_096352da4b15_toplevel.txt: 0 hits
+
+-- layer_L06_2496c2680fae.txt: 8963 hits
+               0 b'5' opt/game2
+             494 b'0' opt/game2/progress.md
+             404 b'0' opt/game2/requirements.txt
+               0 b'5' opt/game2/deps
+               0 b'5' opt/game2/deps/matplotlib
+            7655 b'0' opt/game2/deps/matplotlib/legend_handler.pyi
+           27744 b'0' opt/game2/deps/matplotlib/table.py
+             325 b'0' opt/game2/deps/matplotlib/_path.pyi
+           29931 b'0' opt/game2/deps/matplotlib/legend_handler.py
+          141862 b'0' opt/game2/deps/matplotlib/figure.py
+           30210 b'0' opt/game2/deps/matplotlib/mlab.py
+          135004 b'0' opt/game2/deps/matplotlib/_cm_listed.py
+             968 b'0' opt/game2/deps/matplotlib/inset.pyi
+          255584 b'0' opt/game2/deps/matplotlib/_c_internal_utils.cpython-311-x86_64-linux-gnu.so
+            5640 b'0' opt/game2/deps/matplotlib/quiver.pyi
+            7453 b'0' opt/game2/deps/matplotlib/hatch.py
+           54488 b'0' opt/game2/deps/matplotlib/offsetbox.py
+          137303 b'0' opt/game2/deps/matplotlib/colors.py
+            3308 b'0' opt/game2/deps/matplotlib/colorizer.pyi
+               0 b'5' opt/game2/deps/matplotlib/style
+             521 b'0' opt/game2/deps/matplotlib/style/core.pyi
+             140 b'0' opt/game2/deps/matplotlib/style/__init__.py
+            8362 b'0' opt/game2/deps/matplotlib/style/core.py
+               0 b'5' opt/game2/deps/matplotlib/style/__pycache__
+           10613 b'0' opt/game2/deps/matplotlib/style/__pycache__/core.cpython-311.pyc
+             353 b'0' opt/game2/deps/matplotlib/style/__pycache__/__init__.cpython-311.pyc
+               0 b'5' opt/game2/deps/matplotlib/tests
+            1407 b'0' opt/game2/deps/matplotlib/tests/test_png.py
+           26506 b'0' opt/game2/deps/matplotlib/tests/test_rcparams.py
+            6509 b'0' opt/game2/deps/matplotlib/tests/test_style.py
+            6405 b'0' opt/game2/deps/matplotlib/tests/test_usetex.py
+            3701 b'0' opt/game2/deps/matplotlib/tests/test_afm.py
+           14136 b'0' opt/game2/deps/matplotlib/tests/test_font_manager.py
+           10884 b'0' opt/game2/deps/matplotlib/tests/test_agg.py
+           48406 b'0' opt/game2/deps/matplotlib/tests/test_collections.py
+           13000 b'0' opt/game2/deps/matplotlib/tests/test_backend_qt.py
+            6369 b'0' opt/game2/deps/matplotlib/tests/test_type1font.py
+            1580 b'0' opt/game2/deps/matplotlib/tests/test_gridspec.py
+            2647 b'0' opt/game2/deps/matplotlib/tests/test_texmanager.py
+           48671 b'0' opt/game2/deps/matplotlib/tests/test_transforms.py
+            2184 b'0' opt/game2/deps/matplotlib/tests/test_backend_template.py
+           22930 b'0' opt/game2/deps/matplotlib/tests/test_backend_svg.py
+            2168 b'0' opt/game2/deps/matplotlib/tests/test_fontconfig_pattern.py
+            5736 b'0' opt/game2/deps/matplotlib/tests/test_api.py
+            5996 b'0' opt/game2/deps/matplotlib/tests/test_cycles.py
+            6577 b'0' opt/game2/deps/matplotlib/tests/test_arrow_patches.py
+           42269 b'0' opt/game2/deps/matplotlib/tests/test_mlab.py
+           12043 b'0' opt/game2/deps/matplotlib/tests/test_category.py
+            9937 b'0' opt/game2/deps/matplotlib/tests/test_sphinxext.py
+           40838 b'0' opt/game2/deps/matplotlib/tests/test_ft2font.py
+            4909 b'0' opt/game2/deps/matplotlib/tests/test_spines.py
+           30289 b'0' opt/game2/deps/matplotlib/tests/test_contour.py
+            6349 b'0' opt/game2/deps/matplotlib/tests/test_skew.py
+           22158 b'0' opt/game2/deps/matplotlib/tests/test_path.py
+            6314 b'0' opt/game2/deps/matplotlib/tests/test_bbox_tight.py
+            7958 b'0' opt/game2/deps/matplotlib/tests/test_determinism.py
+           14602 b'0' opt/game2/deps/matplotlib/tests/test_backend_pdf.py
+           13028 b'0' opt/game2/deps/matplotlib/tests/test_backend_pgf.py
+            1821 b'0' opt/game2/deps/matplotlib/tests/test_backend_cairo.py
+           59562 b'0' opt/game2/deps/matplotlib/tests/test_image.py
+    ... 8903 more
+
+-- layer_L07_c2fd827ce081.txt: 5 hits
+             170 b'0' usr/local/bin/game2
+             226 b'0' usr/local/bin/game2-env-check
+            6853 b'0' opt/game2-harness/chat.py
+            3379 b'0' opt/game2/readme.md
+            1085 b'0' opt/game2/progress.md
+
+-- layer_L08_262d2636e92d.txt: 2 hits
+            8209 b'0' opt/game2-harness/chat.py
+            4339 b'0' opt/game2/readme.md
+
+-- layer_L09_ba665145dd3d.txt: 2 hits
+            1996 b'0' opt/game2/progress.md
+            4424 b'0' opt/game2/readme.md
+
+-- layer_L10_6bfb0acee36d.txt: 3 hits
+           11258 b'0' opt/game2-harness/chat.py
+            3008 b'0' opt/game2-harness/web.py
+            4735 b'0' opt/game2/readme.md
+
+-- layer_L11_70986ca2487e.txt: 3 hits
+              44 b'0' etc/ssh/sshd_config.d/00-game2.conf
+            5127 b'0' opt/game2/readme.md
+             571 b'0' usr/local/bin/game2-entrypoint
+
+-- layer_L12_f63d542a3751.txt: 2 hits
+             516 b'0' usr/local/bin/game2-entrypoint
+            5050 b'0' opt/game2/readme.md
+
+-- layer_L13_53b3b7d5b04a.txt: 2 hits
+             500 b'0' usr/local/bin/game2
+            5028 b'0' opt/game2/readme.md
+
+-- layer_L14_f0484bda8bde.txt: 2 hits
+           11779 b'0' opt/game2-harness/chat.py
+            4941 b'0' opt/game2/readme.md
+Traceback (most recent call last):
+  File "C:\Users\25504\Documents\lite3-arena-lab\assets\tools\recon\01_list_layers.py", line 97, in <module>
+    json.dump(summary, fh, indent=2)
+  File "C:\Users\25504\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\json\__init__.py", line 179, in dump
+    for chunk in iterable:
+                 ^^^^^^^^
+  File "C:\Users\25504\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\json\encoder.py", line 430, in _iterencode
+    yield from _iterencode_list(o, _current_indent_level)
+  File "C:\Users\25504\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\json\encoder.py", line 326, in _iterencode_list
+    yield from chunks
+  File "C:\Users\25504\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\json\encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "C:\Users\25504\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\json\encoder.py", line 377, in _iterencode_dict
+    raise TypeError(f'keys must be str, int, float, bool or None, '
+TypeError: keys must be str, int, float, bool or None, not bytes

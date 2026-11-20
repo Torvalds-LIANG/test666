@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+.venv*/
+
+# 运行输出（保留目录占位）
+results/*
+!results/.gitkeep
+exports/*
+!exports/.gitkeep
+
+# 临时/大文件
+assets/tmp_game2/
+assets/reference/game2_image/**/*
+assets/reference/game2_image/.keep
+*.tar
+*.zip
+*.mp4
+*.gif
+!docs/images/*.gif
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器
+.vscode/
+.idea/

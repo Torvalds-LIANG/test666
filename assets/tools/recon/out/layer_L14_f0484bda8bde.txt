@@ -1,0 +1,3 @@
+         988 b'0' etc/opencode/opencode.json
+       11779 b'0' opt/game2-harness/chat.py
+        4941 b'0' opt/game2/readme.md
