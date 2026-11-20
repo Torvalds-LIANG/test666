@@ -30,3 +30,6 @@ desktop.ini
 # 编辑器
 .vscode/
 .idea/
+
+# 调研中间产物（PDF/PPTX 文本转储，1MB+；需要时用脚本重建）
+assets/tools/recon/out/

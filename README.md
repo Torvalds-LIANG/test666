@@ -4,6 +4,10 @@
 > 让它们按各自的算法互相"逼出界"、同时避免碰撞；支持**实时观战、策略调参、批量锦标赛、缺陷搜索、回放分析**。
 > 全部功能在本机 CPU 上离线运行（可选 MuJoCo 物理后端），不依赖 AIStation / 云服务。
 
+![对战界面：两只 Lite3 在 3×3 m 场地内对抗](docs/images/ui_match.png)
+
+> 更多界面截图见 [`docs/界面使用说明.md`](docs/界面使用说明.md)（对战/场地编辑/策略实验室/锦标赛/回放/缺陷搜索）。
+
 ![状态](https://img.shields.io/badge/status-active-brightgreen) ![python](https://img.shields.io/badge/python-3.12-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
 ---
@@ -119,24 +123,40 @@ lite3-arena-lab/
 
 ---
 
-## 5. 文档索引
+## 5. 示例结果与截图
+
+运行 `scripts/generate_examples.py` 会在 `results/demo/` 生成一套完整示例（本次已生成，可直接查看）：
+
+- **锦标赛报告**：`results/demo/tournament/report.html`（8 策略 × 5 种子 × 4 场地，140 场对局；自包含 HTML，含 Elo 排行、胜率矩阵热力图、结局分布、指标图、明细与回放链接）
+- **展示对局**：`results/demo/showcase.gif`（带中文标注的动图）、`results/demo/showcase.html`（自包含回放页）、`results/demo/match/match_result.json`
+- **缺陷搜索**：`results/demo/bugfind/bug_report.{json,html}`（对 `hold_center` 的 270 场场景扫描：找出它最容易被 `herd_edge` 逼出界的场景 + 最差 12 场回放）
+- **验收证据**：`results/_accept/`（37 项端到端检查 JSON/日志/junit/截图）、`results/smoke_tournament_real/`、`results/bugfind_demo/`
+
+界面截图见 [`docs/images/`](docs/images/)（对战/场地/策略实验室/锦标赛/回放/缺陷搜索，共 8 张）与 [`docs/界面使用说明.md`](docs/界面使用说明.md)。
+
+## 6. 文档索引
 
 | 文档 | 内容 |
 |---|---|
-| [docs/用户手册.md](docs/用户手册.md) | Web 界面逐页使用说明（含截图） |
+| [docs/用户手册.md](docs/用户手册.md) | 从零上手：概念、典型工作流、参数建议、FAQ（**推荐从这里开始**） |
+| [docs/界面使用说明.md](docs/界面使用说明.md) | Web 界面逐页使用说明（含 8 张截图） |
 | [docs/规则与计分说明.md](docs/规则与计分说明.md) | 规则工程化：判定优先级、三种边界模式、计分/回合/比赛、可配置项与假设 |
-| [docs/策略开发指南.md](docs/策略开发指南.md) | 30 行写一个策略、参数 schema、调试、确定性、插件目录 |
+| [docs/策略开发指南.md](docs/策略开发指南.md) | 30 行写一个策略、参数 schema、14 个内置策略风格、调试、确定性、插件目录 |
 | [docs/实验与锦标赛使用说明.md](docs/实验与锦标赛使用说明.md) | 锦标赛配置、Elo/胜率矩阵解读、感知难度扫描、缺陷搜索 |
 | [docs/物理模型与场地说明.md](docs/物理模型与场地说明.md) | 平面动力学参数来源与标定、场地格式、确定性 |
 | [docs/架构说明.md](docs/架构说明.md) | 模块分层、数据流、扩展点、测试地图 |
 | [docs/WebAPI说明.md](docs/WebAPI说明.md) | REST/SSE API 契约与示例 |
 | [docs/MuJoCo标定与3D说明.md](docs/MuJoCo标定与3D说明.md) | MuJoCo 后端、步态控制器、标定结果、3D 可视化 |
+| [docs/真机迁移说明.md](docs/真机迁移说明.md) | 策略→Lite3 实机：UDP 速度指令映射、感知对齐、标定流程、安全清单 |
+| [docs/资料调研_Lite3资产.md](docs/recon/01_lite3_assets.md) | 本机 Lite3 资料与 Game1 经验调研（规格/接口/MuJoCo/RL/实测数据） |
+| [docs/资料调研_Game2课程镜像.md](docs/recon/02_game2_image.md) | 课程镜像静态分析：官方只提供训练脚手架，无对抗仿真/规则 |
 | [docs/DESIGN.md](docs/DESIGN.md) | 完整设计文档（接口契约、并行开发规范） |
+| [docs/验收报告.md](docs/验收报告.md) | 最终验收：环境、574 项测试、性能实测、示例结果、已知限制 |
 | [docs/验收报告.md](docs/验收报告.md) | 最终验收：环境、测试、实测数据、限制 |
 
 ---
 
-## 6. 硬件与环境说明
+## 7. 硬件与环境说明
 
 - 开发/运行机：Windows 11，AMD 12 核，64 GB RAM，RTX 5070 Laptop 8 GB（GPU 非必需）。
 - 核心仿真为纯 CPU（numpy），单场 30~60 秒仿真通常 1~3 秒内跑完，适合批量实验。
@@ -145,25 +165,33 @@ lite3-arena-lab/
 
 ---
 
-## 7. Game 2 背景与定位
+## 8. Game 2 背景与定位
 
 - Game 2 初版规则（轮流指定目标、头槌命中、被击中方闪避）已被**更正规则**取代：没有攻防回合，
   双方各跑一套算法，目标是把对方逼出边界、且不撞到对方；碰撞则双方都不得分。
+- **课程方没有提供官方对抗仿真**：我们静态分析了课程镜像 `game2-student:0.2.8`（8 GB docker 归档），
+  里面只有 PPO 训练脚手架 + 一个单智能体 2D 跟随示例（`FollowEnv`）+ 策略工件格式
+  （`policy.zip` / `config.json` / `metrics.json`），**没有 Lite3 模型、对抗环境、场地、规则或评测 harness**，
+  并且镜像自己写明"在赛制明确后补充 Lite3 物理仿真"。因此**场地、双狗规则、观测/动作空间、对手策略、
+  评分与真机部署契约都由本平台自定义并文档化**（详见 `docs/recon/02_game2_image.md`）。
 - 本软件的定位是**策略对抗仿真与实验工具**，不是参赛算法本身，也不包含真机部署驱动。
-  策略输出 `(vx, vy, wz)` 与真机速度控制接口同构，便于后续迁移到 Lite3 实机。
+  策略输出 `(vx, vy, wz)` 与真机速度控制接口同构，便于后续迁移到 Lite3 实机（见 `docs/真机迁移说明.md`）。
 - "卡 bug"在本平台上的具体含义：利用对手的感知盲区（FOV/延迟/噪声）、定位漂移、控制延迟、
   过度反应/振荡、边界判断失误等弱点，骗其出界或诱其碰撞。
+- 本机 Game1（100m 竞速）资料提供的真机事实：UDP 速度指令上限 1.0 m/s / 横移 0.5 m/s / 偏航 1.5 rad/s，
+  轴指令有死区（最小可动 ≈0.2 m/s），指令 ≥20 Hz、250 ms 断流自动停；真机只实测过 0.2/0.3 m/s 两档。
+  本平台的默认机器人档案是"合理假设 + 可配置"，比赛前应按实机标定（详见 `docs/物理模型与场地说明.md`）。
 
 > ⚠️ 规则以赛事组织方最终版本为准；本平台的规则参数全部可配置，见 `docs/规则与计分说明.md`。
 
 ---
 
-## 8. 致谢与来源
+## 9. 致谢与来源
 
 - Lite3 官方 MJCF 模型：`DeepRoboticsLab/deep_robotics_model`（MuJoCo 格式，详见 `assets/lite3_mjcf/README.md`）。
 - 本机 Game 1（100m 竞速）开发资料：`C:/Users/25504/Desktop/Lite3/`（运动学/步态/部署经验被用于参数标定与设计参考）。
 - 课程资料：AIE1901 Game 2 Student Guide（AIStation 工作流）。
 
-## 9. 许可证
+## 10. 许可证
 
 MIT（代码）；第三方模型/资料遵循其原始许可。

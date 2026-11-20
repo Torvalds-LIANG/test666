@@ -1,0 +1,337 @@
+{
+  "schema_version": "lite3arena.mujoco_calibration.v1",
+  "created_at": "2026-11-21T01:24:55+08:00",
+  "engine": "mujoco",
+  "mujoco_version": "4.0.1",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "quick": false,
+  "arena": {
+    "id": "mujoco_calib_10m",
+    "polygon": [
+      [
+        -5.0,
+        -5.0
+      ],
+      [
+        5.0,
+        -5.0
+      ],
+      [
+        5.0,
+        5.0
+      ],
+      [
+        -5.0,
+        5.0
+      ]
+    ]
+  },
+  "model": {
+    "nq": 38,
+    "nv": 36,
+    "nu": 24,
+    "nbody": 35,
+    "ngeom": 49,
+    "njnt": 26,
+    "nsensor": 14,
+    "nkey": 1,
+    "mass_kg": 23.8752,
+    "timestep": 0.002
+  },
+  "collision_mode": "torso_feet",
+  "controller": {
+    "type": "ik_trot",
+    "gait": {
+      "gait_hz": 2.0,
+      "duty": 0.6,
+      "lift_height": 0.06,
+      "stand_height": 0.31276086127425473,
+      "foot_spread": 0.05,
+      "kvx": 0.5,
+      "kvy": 0.5,
+      "kwz": 1.5,
+      "k_roll": 0.3,
+      "k_pitch": 0.3,
+      "kd_roll": 0.03,
+      "kd_pitch": 0.03,
+      "kh": 0.0,
+      "start_ramp": 0.12
+    },
+    "pd": {
+      "kp": [
+        70.0,
+        90.0,
+        120.0,
+        70.0,
+        90.0,
+        120.0,
+        70.0,
+        90.0,
+        120.0,
+        70.0,
+        90.0,
+        120.0
+      ],
+      "kd": [
+        1.0,
+        1.5,
+        2.0,
+        1.0,
+        1.5,
+        2.0,
+        1.0,
+        1.5,
+        2.0,
+        1.0,
+        1.5,
+        2.0
+      ],
+      "kp_nominal_game1": [
+        35.0,
+        45.0,
+        60.0,
+        35.0,
+        45.0,
+        60.0,
+        35.0,
+        45.0,
+        60.0,
+        35.0,
+        45.0,
+        60.0
+      ],
+      "kd_nominal_game1": [
+        1.0,
+        1.5,
+        2.0,
+        1.0,
+        1.5,
+        2.0,
+        1.0,
+        1.5,
+        2.0,
+        1.0,
+        1.5,
+        2.0
+      ],
+      "kp_scale": 2.0,
+      "kd_scale": 1.0,
+      "tau_peak": [
+        24.0,
+        24.0,
+        36.0,
+        24.0,
+        24.0,
+        36.0,
+        24.0,
+        24.0,
+        36.0,
+        24.0,
+        24.0,
+        36.0
+      ]
+    },
+    "foot_radius_m": 0.022
+  },
+  "measurements": {
+    "stand": {
+      "duration_s": 2.0,
+      "mean_base_height_m": 0.3233,
+      "standard_height_m": 0.3348,
+      "max_tilt_deg": 0.33,
+      "final_drift_m": 0.0,
+      "mobility_ok": true,
+      "stable_1s": true
+    },
+    "accel_brake": {
+      "accel": {
+        "cmd_vx": 0.7,
+        "entry_speed_mps": 0.511,
+        "steady_speed_mps": 0.436,
+        "max_accel_mps2": 4.353,
+        "vel_time_constant_s": null,
+        "mobility_ok": true
+      },
+      "brake": {
+        "entry_speed_mps": 0.511,
+        "stop_time_s": 0.64,
+        "stop_distance_m": 0.2165,
+        "path_length_m": 0.2508,
+        "max_decel_mps2": 6.432,
+        "yaw_drift_deg": 8.89
+      }
+    },
+    "speed_tracking": {
+      "forward": [
+        {
+          "cmd": 0.2,
+          "achieved": 0.1972,
+          "tracking_ratio": 0.986,
+          "mean_abs_error": 0.0202,
+          "fell": false,
+          "max_tilt_deg": 2.43,
+          "lateral_drift_mps": -0.005
+        },
+        {
+          "cmd": 0.35,
+          "achieved": 0.3321,
+          "tracking_ratio": 0.949,
+          "mean_abs_error": 0.0394,
+          "fell": false,
+          "max_tilt_deg": 2.52,
+          "lateral_drift_mps": -0.017
+        },
+        {
+          "cmd": 0.5,
+          "achieved": 0.4196,
+          "tracking_ratio": 0.839,
+          "mean_abs_error": 0.0804,
+          "fell": false,
+          "max_tilt_deg": 3.21,
+          "lateral_drift_mps": 0.016
+        },
+        {
+          "cmd": 0.65,
+          "achieved": 0.5635,
+          "tracking_ratio": 0.867,
+          "mean_abs_error": 0.1075,
+          "fell": false,
+          "max_tilt_deg": 3.8,
+          "lateral_drift_mps": -0.025
+        },
+        {
+          "cmd": 0.8,
+          "achieved": 0.6394,
+          "tracking_ratio": 0.799,
+          "mean_abs_error": 0.1745,
+          "fell": false,
+          "max_tilt_deg": 6.01,
+          "lateral_drift_mps": 0.06
+        }
+      ],
+      "backward": [
+        {
+          "cmd": -0.3,
+          "achieved": -0.2612,
+          "tracking_ratio": 0.871,
+          "mean_abs_error": 0.0388,
+          "fell": false
+        },
+        {
+          "cmd": -0.6,
+          "achieved": -0.5419,
+          "tracking_ratio": 0.903,
+          "mean_abs_error": 0.0606,
+          "fell": false
+        }
+      ]
+    },
+    "yaw": {
+      "turns": [
+        {
+          "cmd_wz": 0.4,
+          "achieved_wz": 0.3372,
+          "tracking_ratio": 0.843,
+          "startup_peak_wz": 1.185,
+          "position_drift_m": 0.013,
+          "turn_radius_m": 0.039,
+          "lateral_drift_mps": -0.026,
+          "fell": false
+        },
+        {
+          "cmd_wz": 0.8,
+          "achieved_wz": 0.6982,
+          "tracking_ratio": 0.873,
+          "startup_peak_wz": 1.565,
+          "position_drift_m": 0.015,
+          "turn_radius_m": 0.021,
+          "lateral_drift_mps": -0.028,
+          "fell": false
+        },
+        {
+          "cmd_wz": 1.2,
+          "achieved_wz": 1.0303,
+          "tracking_ratio": 0.859,
+          "startup_peak_wz": 2.119,
+          "position_drift_m": 0.039,
+          "turn_radius_m": 0.038,
+          "lateral_drift_mps": -0.025,
+          "fell": false
+        },
+        {
+          "cmd_wz": 1.6,
+          "achieved_wz": 1.0797,
+          "tracking_ratio": 0.675,
+          "startup_peak_wz": 2.667,
+          "position_drift_m": 0.038,
+          "turn_radius_m": 0.035,
+          "lateral_drift_mps": -0.04,
+          "fell": false
+        }
+      ],
+      "max_yaw_accel_radps2": 26.971,
+      "yaw_time_constant_s": 0.1
+    },
+    "lateral": {
+      "laterals": [
+        {
+          "cmd": 0.1,
+          "achieved": 0.0802,
+          "tracking_ratio": 0.802,
+          "mean_abs_error": 0.0833,
+          "fell": false,
+          "forward_drift_mps": -0.003,
+          "yaw_drift_deg": -2.45
+        },
+        {
+          "cmd": 0.2,
+          "achieved": 0.1615,
+          "tracking_ratio": 0.807,
+          "mean_abs_error": 0.0916,
+          "fell": false,
+          "forward_drift_mps": 0.007,
+          "yaw_drift_deg": -5.71
+        },
+        {
+          "cmd": 0.3,
+          "achieved": 0.2704,
+          "tracking_ratio": 0.901,
+          "mean_abs_error": 0.0598,
+          "fell": false,
+          "forward_drift_mps": -0.086,
+          "yaw_drift_deg": 3.18
+        }
+      ],
+      "max_lateral_accel_mps2": 3.194
+    }
+  },
+  "suggested_robot_profile": {
+    "id": "lite3_pro",
+    "name": "Lite3 Pro（MuJoCo 标定）",
+    "mass_kg": 11.938,
+    "body_length_m": 0.61,
+    "body_width_m": 0.37,
+    "vx_max": 0.6,
+    "vx_min": -0.4,
+    "vy_max": 0.2,
+    "wz_max": 1.2,
+    "a_forward_max": 4.35,
+    "a_backward_max": 4.0,
+    "a_lateral_max": 3.19,
+    "alpha_max": 10.0,
+    "vel_tau": 0.15,
+    "yaw_tau": 0.1,
+    "brake_decel": 6.0,
+    "actuation_latency_s": 0.03,
+    "command_deadband": 0.015,
+    "description": "由 MuJoCo 双狗场景 + IK-trot 控制器实测标定（见 docs/MuJoCo标定与3D说明.md）"
+  },
+  "notes": [
+    "MuJoCo 后端用 IK-trot 步态控制器，能力明显低于平面模型 profile；建议 vx_max≈0.5、vy_max≈0.15、wz_max≈1.0，超出部分由 backend 能力包络裁剪。",
+    "急停距离为实测值；1.0 m/s 目标下实际进速可能达不到 1.0 m/s，报告 entry_speed_mps 供换算。",
+    "转向侧向漂移来自 HipX 外摆行程有限 + 转向时离心；标定文件给出 lateral_drift / position_drift 供策略侧参考。",
+    "actuation_latency_s / command_deadband 沿用平面 profile 缺省值，MuJoCo 后端内部另有一阶指令限速（见 backend.py）。"
+  ],
+  "elapsed_s": 6.59
+}

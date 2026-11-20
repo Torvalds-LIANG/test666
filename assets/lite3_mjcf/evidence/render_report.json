@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "method": "mujoco.GLContext + mujoco.Renderer（隐藏 GL 上下文，无需可见窗口）",
+  "width": 640,
+  "height": 480,
+  "fps": 356.8,
+  "frames": [
+    "C:\\Users\\25504\\Documents\\lite3-arena-lab\\results\\mujoco_render\\frame_first.png",
+    "C:\\Users\\25504\\Documents\\lite3-arena-lab\\results\\mujoco_render\\frame_last.jpg",
+    "C:\\Users\\25504\\Documents\\lite3-arena-lab\\results\\mujoco_render\\frames_grid.png"
+  ],
+  "summary_png": "C:\\Users\\25504\\Documents\\lite3-arena-lab\\results\\mujoco_render\\frames_grid.png",
+  "report_json": null,
+  "error": null,
+  "mujoco_version": "4.0.1",
+  "note": "Web v1 仍用 2D 俯视渲染；本结论仅用于离线截图/可行性证据。",
+  "fallback": "若离屏渲染不可用：本地 `python -m lite3_arena mujoco view` 用 mujoco.viewer.launch_passive 打开交互 3D 窗口。",
+  "first_frame_seconds": 0.256,
+  "render_seconds": 0.084,
+  "rgb_stats": {
+    "shape": [
+      480,
+      640,
+      3
+    ],
+    "dtype": "uint8",
+    "min": 0,
+    "max": 255,
+    "mean": 163.66
+  }
+}

@@ -67,6 +67,8 @@ __all__ = [
     "opponent_heading_est",
     "opponent_predict",
     "closing_speed",
+    "predicted_min_distance",
+    "boundary_pull",
     "action_from_world",
     "drive_to_point",
     "boundary_guard",
@@ -288,6 +290,43 @@ def closing_speed(obs: Observation) -> float:
     return ux * (own[0] - opp.vel[0]) + uy * (own[1] - opp.vel[1])
 
 
+def predicted_min_distance(
+    obs: Observation, horizon: float = 0.30
+) -> tuple[float, float] | None:
+    """按双方当前速度线性外推：未来 ``horizon`` 秒内的最小中心距与到达时刻。
+
+    这是"提前刹车"的关键：只看当前距离会等到贴脸才反应，
+    而 1 m/s 对冲时 0.1 s 就是 0.2 m。返回 ``(min_distance, time)``。
+    """
+    opp = obs.opponent
+    if opp is None:
+        return None
+    rx = opp.pos[0] - obs.pos[0]
+    ry = opp.pos[1] - obs.pos[1]
+    own = world_velocity(obs)
+    rvx = opp.vel[0] - own[0]
+    rvy = opp.vel[1] - own[1]
+    vv = rvx * rvx + rvy * rvy
+    if vv < 1e-8:
+        return (math.hypot(rx, ry), 0.0)
+    t = -(rx * rvx + ry * rvy) / vv
+    t = 0.0 if t < 0.0 else (horizon if t > horizon else t)
+    return (math.hypot(rx + rvx * t, ry + rvy * t), t)
+
+
+def boundary_pull(
+    obs: Observation, *, comfortable: float = 1.00, gain: float = 0.90
+) -> tuple[float, float]:
+    """离边界太近时的"回中"世界速度分量（0 向量表示不需要修正）。"""
+    info = boundary_info(obs.pos, obs.arena)
+    if info.signed >= comfortable:
+        return (0.0, 0.0)
+    strength = clamp((comfortable - info.signed) / max(comfortable, 1e-6), 0.0, 1.0)
+    cx, cy = arena_center(obs.arena)
+    ux, uy = unit(cx - obs.pos[0], cy - obs.pos[1])
+    return (ux * strength * gain, uy * strength * gain)
+
+
 # ---------------------------------------------------------------------------
 # 动作生成：世界系速度 → 机体指令
 # ---------------------------------------------------------------------------
@@ -376,16 +415,23 @@ def boundary_guard(
     face_point: tuple[float, float] | None = None,
     tangent_bias: float = 0.0,
     max_speed: float = 1.10,
+    horizon: float = 0.30,
 ) -> Action | None:
     """边界危险兜底：净空 < margin 时返回"回内圈"动作，否则返回 None。
 
+    同时检查"按当前速度再走 ``horizon`` 秒后的预测净空"——高速冲向边界时
+    提前刹车，避免惯性/执行延迟导致的自己出界。
     ``tangent_bias`` 不为 0 时在径向回中里叠加切向分量，沿边滑出而不是
     正面顶墙；``face_point`` 让狗在撤退时保持面向对手。
     """
     info = boundary_info(obs.pos, obs.arena)
-    if info.signed >= margin:
+    own = world_velocity(obs)
+    predicted = (obs.pos[0] + own[0] * horizon, obs.pos[1] + own[1] * horizon)
+    predicted_signed = obs.arena.signed_clearance(predicted)
+    effective = min(info.signed, predicted_signed)
+    if effective >= margin:
         return None
-    urgency = clamp((margin - info.signed) / max(margin, 1e-6), 0.0, 1.0)
+    urgency = clamp((margin - effective) / max(margin, 1e-6), 0.0, 1.0)
     nx, ny = info.inward
     if info.signed < 0.0:  # 已经在场外：直接朝安全中心修正
         cx, cy = arena_center(obs.arena)
@@ -394,7 +440,7 @@ def boundary_guard(
     if abs(tangent_bias) > 1e-6:
         tx, ty = info.tangent
         nx, ny = unit(nx + tangent_bias * tx, ny + tangent_bias * ty)
-    speed = min(max_speed, 0.40 + 0.70 * urgency)
+    speed = min(max_speed, 0.45 + 0.75 * urgency)
     return action_from_world(obs, (nx * speed, ny * speed), limits, face_point=face_point)
 
 
@@ -402,32 +448,64 @@ def contact_guard(
     obs: Observation,
     limits: Limits = DEFAULT_LIMITS,
     *,
-    gap: float = 0.66,
+    gap: float = 0.74,
+    horizon: float = 0.30,
     face_point: tuple[float, float] | None = None,
     retreat: float = 0.30,
-    strafe: float = 0.35,
+    strafe: float = 0.48,
+    max_speed: float = 0.95,
 ) -> Action | None:
-    """防碰撞兜底（默认 fault 模式下接触即双方 0 分）。
+    """防碰撞兜底（fault 模式接触即双方 0 分，必须提前躲）。
 
-    认知距离小于 ``gap`` 时，沿"远离对手 + 侧移"的混合方向退出，
-    同时可保持面向对手。只会基于认知位置，不读真实状态。
+    判定用"当前距离"与"按相对速度外推的未来最近距离"两者取小：
+    高速对冲时即使现在还有 1 m，也会提前侧闪/后撤。
+    侧闪方向垂直于相对速度，并选让未来边界净空更大的一侧。
+    只使用认知数据，不读真实状态。
     """
     opp = obs.opponent
     if opp is None:
         return None
-    dx = obs.pos[0] - opp.pos[0]
-    dy = obs.pos[1] - opp.pos[1]
-    dist = math.hypot(dx, dy)
-    if dist >= gap or dist < 1e-6:
+    rx = obs.pos[0] - opp.pos[0]
+    ry = obs.pos[1] - opp.pos[1]
+    dist = math.hypot(rx, ry)
+    # 接近越快，越早触发：对冲时额外预留反应/刹车距离；慢速接近不额外触发，
+    # 否则会把"正常贴近"误判成危险（感知本身有 0.05~0.3 m 误差，靠间距而非抖动兜底）。
+    closing = max(0.0, closing_speed(obs))
+    effective_gap = gap + 0.12 * max(0.0, closing - 0.60)
+    predicted = predicted_min_distance(obs, horizon)
+    predicted_min = predicted[0] if predicted is not None else dist
+    danger = min(dist, predicted_min)
+    if danger >= effective_gap or dist < 1e-6:
         return None
-    ux, uy = unit(dx, dy)
-    bearing = obs.bearing_to_opponent() or 0.0
-    side = 1.0 if bearing >= 0.0 else -1.0
-    px, py = -uy * side, ux * side
-    urgency = clamp((gap - dist) / max(gap, 1e-6), 0.0, 1.0)
-    vx = ux * (retreat + 0.35 * urgency) + px * strafe
-    vy = uy * (retreat + 0.35 * urgency) + py * strafe
-    return action_from_world(obs, (vx, vy), limits, face_point=opp.pos)
+    away = unit(rx, ry)
+    own = world_velocity(obs)
+    rvx = opp.vel[0] - own[0]
+    rvy = opp.vel[1] - own[1]
+    if math.hypot(rvx, rvy) > 0.25:
+        px, py = unit(-rvy, rvx)      # 垂直于相对运动方向
+    else:
+        px, py = unit(-away[1], away[0])
+    # 选让 0.5 s 后边界净空更大的一侧；两侧接近时用方位角做稳定选择。
+    cand_a = (obs.pos[0] + px * 0.50, obs.pos[1] + py * 0.50)
+    cand_b = (obs.pos[0] - px * 0.50, obs.pos[1] - py * 0.50)
+    clear_a = obs.arena.signed_clearance(cand_a)
+    clear_b = obs.arena.signed_clearance(cand_b)
+    if clear_b > clear_a + 0.05:
+        px, py = -px, -py
+    elif abs(clear_a - clear_b) <= 0.05:
+        bearing = obs.bearing_to_opponent() or 0.0
+        side = 1.0 if bearing >= 0.0 else -1.0
+        px, py = unit(-away[1] * side, away[0] * side)
+    urgency = clamp((effective_gap - danger) / max(effective_gap, 1e-6), 0.0, 1.0)
+    scale = 0.55 + 1.05 * urgency
+    vx = (px * strafe + away[0] * retreat) * scale
+    vy = (py * strafe + away[1] * retreat) * scale
+    speed_norm = math.hypot(vx, vy)
+    if speed_norm > max_speed:  # 稳住，别为了躲闪把自己甩出界
+        vx *= max_speed / speed_norm
+        vy *= max_speed / speed_norm
+    return action_from_world(obs, (vx, vy), limits,
+                             face_point=opp.pos if face_point is None else face_point)
 
 
 def hold_action(
@@ -552,6 +630,3 @@ class BuiltinStrategy(Strategy):
         dt = float(obs.dt)
         if math.isfinite(dt) and dt > 0.0:
             self._dt = dt
-
-    def _reset_timer(self) -> None:
-        self._timer = 0.0

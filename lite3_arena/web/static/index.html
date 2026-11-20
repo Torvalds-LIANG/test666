@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Lite3 机器狗对抗策略仿真平台：实时对战、场地编辑、策略调参、锦标赛与回放分析">
+  <title>Lite3 对抗策略仿真平台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23081018'/%3E%3Cpath d='M6 23 16 6l10 17H6Z' fill='none' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='16' cy='20' r='3' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <svg class="brand-logo" width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#7dd3fc"/>
+              <stop offset="0.55" stop-color="#38bdf8"/>
+              <stop offset="1" stop-color="#6366f1"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="#08111b" stroke="url(#brandGrad)" stroke-width="1.4"/>
+          <polygon points="20,7 33.5,31 6.5,31" fill="none" stroke="url(#brandGrad)" stroke-width="1.6" opacity="0.9"/>
+          <circle cx="20" cy="23" r="5.2" fill="none" stroke="#7dd3fc" stroke-width="1.5"/>
+          <circle cx="20" cy="23" r="2.1" fill="#7dd3fc"/>
+          <path d="M20 14.5v3M14 26.5l-3 2.5M26 26.5l3 2.5" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>
+          <circle cx="11.8" cy="12.2" r="1.5" fill="#fb923c"/>
+          <circle cx="28.2" cy="12.2" r="1.5" fill="#fb923c" opacity="0.75"/>
+        </svg>
+        <div class="brand-text">
+          <h1>Lite3 对抗策略仿真平台</h1>
+          <span class="brand-sub">LITE3 ARENA LAB · 双狗边界对抗仿真</span>
+        </div>
+      </div>
+      <nav class="main-nav" id="main-nav" aria-label="主导航"></nav>
+      <div class="header-right">
+        <div class="backend-pill backend-boot" id="backend-pill" title="后端连接状态">
+          <span class="dot"></span><span id="backend-label">连接中…</span>
+        </div>
+        <span class="version mono" id="app-version">v—</span>
+      </div>
+    </header>
+
+    <main class="app-main" id="app-main">
+      <div class="boot-screen">
+        <span class="spinner"></span>
+        <span>正在初始化 Lite3 对抗策略仿真平台…</span>
+      </div>
+    </main>
+
+    <footer class="app-statusbar">
+      <span class="status-left">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status-message">就绪</span>
+      </span>
+      <span class="status-right">
+        <span class="status-item" id="status-view">对战</span>
+        <span class="status-sep"></span>
+        <span class="status-item" id="status-session">无会话</span>
+        <span class="status-sep"></span>
+        <span class="status-item" id="status-mode">初始化</span>
+        <span class="status-sep"></span>
+        <span class="status-item" id="status-fps">-- FPS</span>
+        <span class="status-sep"></span>
+        <span class="status-item" id="status-res">--</span>
+        <span class="status-sep"></span>
+        <span class="status-item mono" id="status-clock">--:--:--</span>
+      </span>
+    </footer>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <div class="modal-root" id="modal-root"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

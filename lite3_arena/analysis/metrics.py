@@ -74,6 +74,35 @@ DOG_METRIC_LABELS_ZH: dict[str, str] = {
     "idle_time_s": "空转时间(s)",
 }
 
+#: 引擎 stats 字段别名（CORE 实际实现用 ``avg_speed_mps`` / ``max_speed_mps``）。
+DOG_METRIC_ALIASES: dict[str, str] = {
+    "avg_speed_mps": "avg_speed",
+    "max_speed_mps": "max_speed",
+    "distance_m": "distance_traveled_m",
+    "moving_ratio": "time_moving_ratio",
+    "danger_time_s": "time_in_danger_s",
+}
+
+#: 可从双方共享 stats 回填到单狗指标的字段（引擎只给一份共享值时使用）。
+COMMON_FALLBACK_METRICS: tuple[str, ...] = (
+    "closest_approach_m",
+    "collision_count",
+    "near_miss_count",
+)
+
+
+def _normalize_dog_metrics(raw: Mapping[str, Any], common: Mapping[str, Any]) -> dict[str, Any]:
+    """单狗指标归一化：别名映射 + 共享指标回填。"""
+    out = dict(raw)
+    for source, target in DOG_METRIC_ALIASES.items():
+        if target not in out and source in out:
+            out[target] = out[source]
+    for key in COMMON_FALLBACK_METRICS:
+        if _to_float(out.get(key)) is None and _to_float(common.get(key)) is not None:
+            out[key] = common[key]
+    return out
+
+
 #: 引擎可能给出的回合结局（DESIGN §3.3 / §1.2）。
 MATCH_OUTCOMES: tuple[str, ...] = (
     "a_out",
@@ -185,7 +214,7 @@ def _as_dog_dict(obj: Any) -> dict[str, Any]:
     return {}
 
 
-def extract_dog_stats(stats: Mapping[str, Any] | None, index: int) -> dict[str, Any]:
+def _extract_dog_stats_raw(stats: Mapping[str, Any] | None, index: int) -> dict[str, Any]:
     """从单场 ``stats`` 中抽取第 ``index`` 只狗（0/1）的指标 dict。
 
     返回 dict 只保留数值/None 字段；找不到返回空 dict（聚合时按缺失处理）。
@@ -222,6 +251,22 @@ def extract_dog_stats(stats: Mapping[str, Any] | None, index: int) -> dict[str, 
     return flat
 
 
+def extract_dog_stats(stats: Mapping[str, Any] | None, index: int) -> dict[str, Any]:
+    """从单场 ``stats`` 中抽取第 ``index`` 只狗（0/1）的指标 dict（含字段别名归一化）。
+
+    返回 dict 只保留数值/None 字段；找不到返回空 dict（聚合时按缺失处理）。
+    兼容多种引擎写法（见模块 docstring），真实引擎接入时只需调整本函数。
+    """
+    raw = _extract_dog_stats_raw(stats, index)
+    if not raw:
+        return raw
+    out = dict(raw)
+    for source, target in DOG_METRIC_ALIASES.items():
+        if target not in out and source in out:
+            out[target] = out[source]
+    return out
+
+
 def extract_common_stats(stats: Mapping[str, Any] | None) -> dict[str, Any]:
     """抽取双方共享的指标（最近距离、总仿真时长等）。"""
     if not isinstance(stats, Mapping):
@@ -231,7 +276,8 @@ def extract_common_stats(stats: Mapping[str, Any] | None) -> dict[str, Any]:
         value = stats.get(key)
         if isinstance(value, Mapping):
             common.update({str(k): v for k, v in value.items() if _to_float(v) is not None})
-    for key in ("closest_approach_m", "total_sim_s", "elapsed_sim_s", "sim_time_s"):
+    for key in ("closest_approach_m", "collision_count", "near_miss_count", "contact_steps",
+                "total_sim_s", "elapsed_sim_s", "sim_time_s"):
         if key in stats and key not in common:
             v = _to_float(stats[key])
             if v is not None:
@@ -246,10 +292,11 @@ def extract_match_metrics(stats: Mapping[str, Any] | None) -> dict[str, Any]:
 
         {"a": {指标...}, "b": {指标...}, "common": {...}}
     """
+    common = extract_common_stats(stats)
     return {
-        "a": extract_dog_stats(stats, 0),
-        "b": extract_dog_stats(stats, 1),
-        "common": extract_common_stats(stats),
+        "a": _normalize_dog_metrics(extract_dog_stats(stats, 0), common),
+        "b": _normalize_dog_metrics(extract_dog_stats(stats, 1), common),
+        "common": common,
     }
 
 
@@ -669,3 +716,96 @@ def sensor_robustness(per_strategy: Mapping[str, Mapping[str, Any]]) -> list[dic
                 }
             )
     return rows
+
+
+# ---------------------------------------------------------------------------
+# 缺陷（问题事件）判定：bugfinder 与单场回放条件共用
+# ---------------------------------------------------------------------------
+#: 问题事件类型（与 bugfinder 报告字段一致）。
+#:
+#: 注意：这些是**事件**而非"输/赢"——一次碰撞回合双方各得 0 分（平局），
+#: victim 并没有丢分；因此 bugfinder 的主指标是"未获胜率"，本列表只用于
+#: 说明"被什么场景卡住/骗出界/送分"。一场比赛可同时触发多个事件。
+FAILURE_TYPES: tuple[str, ...] = (
+    "loss",
+    "self_out",
+    "both_out",
+    "collision",
+    "fell",
+    "timeout_loss",
+    "timeout_draw",
+    "error",
+)
+
+FAILURE_TYPE_LABELS_ZH: dict[str, str] = {
+    "loss": "输掉比赛（对手得分更多）",
+    "self_out": "自己出界丢分",
+    "both_out": "双方同时出界",
+    "collision": "碰撞回合（双方 0 分）",
+    "fell": "自己摔倒/移动失效",
+    "timeout_loss": "超时判负",
+    "timeout_draw": "超时平局",
+    "error": "运行错误",
+}
+
+#: 从 victim 视角看属于"问题事件"的回合结局。
+_ROLE_FAILURE_OUTCOMES: dict[str, str] = {
+    "self_out": "self_out",
+    "both_out": "both_out",
+    "collision": "collision",
+    "self_fell": "fell",
+    "timeout_draw": "timeout_draw",
+    "timeout_opp_win": "timeout_loss",
+}
+
+
+def victim_result(match: Mapping[str, Any], victim_side: int) -> str:
+    """victim 的比赛结果：``"win" | "loss" | "draw" | "error"``。"""
+    side = 1 if int(victim_side) else 0
+    if match.get("error"):
+        return "error"
+    winner = match.get("winner")
+    try:
+        winner = None if winner is None else int(winner)
+    except (TypeError, ValueError):
+        winner = None
+    if winner is None:
+        return "draw"
+    return "win" if winner == side else "loss"
+
+
+def victim_expected_score(match: Mapping[str, Any], victim_side: int) -> float | None:
+    """victim 的期望得分：胜=1、平=0.5、负=0；错误场次返回 None。"""
+    result = victim_result(match, victim_side)
+    if result == "error":
+        return None
+    return {"win": 1.0, "draw": 0.5, "loss": 0.0}[result]
+
+
+def victim_failure_types(match: Mapping[str, Any], victim_side: int) -> list[str]:
+    """判定一场摘要中 victim 遭遇的"问题事件"类型（稳定顺序，去重）。
+
+    问题事件（服务"卡对方 bug"玩法）：
+    - ``error``：对局执行异常；
+    - ``loss``：victim 输掉整场比赛（对手得分更多）；
+    - ``self_out``：victim 某回合出界丢分；
+    - ``both_out``：某回合双方同时出界；
+    - ``collision``：某回合发生碰撞（双方 0 分，属规则性平局/无效回合）；
+    - ``fell``：victim 摔倒/移动失效；
+    - ``timeout_loss`` / ``timeout_draw``：超时判负 / 超时平局。
+
+    注意：碰撞/超时平局属于"平局"而不是"输"，它们不减少 victim 得分，
+    但会拉低未获胜率与期望得分，是 bug 搜索关注的问题场景。
+    """
+    side = 1 if int(victim_side) else 0
+    types: set[str] = set()
+    if match.get("error"):
+        types.add("error")
+    else:
+        for round_info in normalize_rounds(match.get("rounds") or (), side):
+            fam = _ROLE_FAILURE_OUTCOMES.get(round_info["role_outcome"])
+            if fam:
+                types.add(fam)
+        if victim_result(match, victim_side) == "loss":
+            types.add("loss")
+    return [t for t in FAILURE_TYPES if t in types]

@@ -414,13 +414,29 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         except Exception as exc:
             checks.append((name, False, f"{type(exc).__name__}: {exc}"))
 
-    check("导入核心模块", lambda: __import__("lite3_arena.core.match", fromlist=["x"]) and "ok")
-    check("导入策略库", lambda: (lambda n: f"{n} 个策略" if n >= 14
-                                else (_ for _ in ()).throw(AssertionError(f"仅 {n} 个策略"))))(
-        len(__import__("lite3_arena.strategies.base", fromlist=["x"]).list_strategies()))
-    check("导入场地库", lambda: (lambda n: f"{n} 个场地" if n >= 10
-                                else (_ for _ in ()).throw(AssertionError(f"仅 {n} 个场地"))))(
-        len(__import__("lite3_arena.core.arenas", fromlist=["x"]).list_arenas()))
+    def _check_core_import() -> str:
+        import lite3_arena.core.match as _m  # noqa: F401
+        return "ok"
+
+    def _check_strategies() -> str:
+        from lite3_arena.strategies.base import list_strategies
+
+        n = len(list_strategies())
+        if n < 14:
+            raise AssertionError(f"仅 {n} 个策略（期望 >= 14）")
+        return f"{n} 个策略"
+
+    def _check_arenas() -> str:
+        from lite3_arena.core import arenas
+
+        n = len(arenas.list_arenas())
+        if n < 10:
+            raise AssertionError(f"仅 {n} 个场地（期望 >= 10）")
+        return f"{n} 个场地"
+
+    check("导入核心模块", _check_core_import)
+    check("导入策略库", _check_strategies)
+    check("导入场地库", _check_arenas)
     if not args.quick:
         from lite3_arena.core import arenas, profiles
         from lite3_arena.core.match import make_engine

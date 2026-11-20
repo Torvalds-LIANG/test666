@@ -1,0 +1,41 @@
+# 锦标赛配置模板（复制后修改；YAML 或 JSON 均可）
+#
+# 用法：
+#   python -m lite3_arena tournament --config data/scenarios/我的实验.yaml --out results/tournaments/我的实验
+# 也可在 Web 界面「锦标赛」页配置后导出 JSON。
+#
+# 字段说明：
+#   strategies      参赛策略列表；每项 {id, params?, display_name?}
+#                   params 省略 = 用策略默认参数；参数名见 python -m lite3_arena list strategies -v
+#   arena_ids       场地 id 列表（轮流使用）；省略 = 默认场地池；见 python -m lite3_arena list arenas
+#   seeds_per_pair  每个策略对（两两）跑多少场；总场数 = C(n,2) × seeds_per_pair
+#   sensors         感知档案轮换：ideal / realistic / harsh（也可写完整 SensorProfile 对象）
+#   rules           规则预设名或 RulesConfig 对象（official_corrected / experiment_push）
+#   spawn           出生点预设名或 SpawnConfig 对象（symmetric / random / fixed / near_edge）
+#   seed_base       种子基数；每场种子由 (seed_base, i, j, k) 稳定派生
+#   max_workers     并行进程数；0 = 自动（CPU 核数-1，上限 8）
+#   save_replays    是否保存每场回放（文件较大，默认 false）
+#   out_dir         CLI 会用 --out 覆盖；留空即可
+
+strategies:
+  - id: hold_center
+    display_name: 守中
+  - id: keep_distance
+    display_name: 控距
+  - id: orbit
+    display_name: 环绕
+  - id: feint_bait
+    display_name: 佯攻诱骗
+  - id: herd_edge
+    display_name: 驱赶出界
+  - id: pid_chaser
+    display_name: PID 追踪
+
+arena_ids: [square_3m, square_4m, circle_4m, octagon_5m, lshape, hourglass]
+seeds_per_pair: 5
+sensors: [ideal, realistic, harsh]
+rules: official_corrected
+spawn: symmetric
+seed_base: 1000
+max_workers: 0
+save_replays: false

@@ -311,6 +311,13 @@ def phase_web(quick: bool, screenshots: bool) -> None:
             record("开始对局 + 状态", snap.get("status") in ("running", "paused", "match_end"),
                    snap.get("status", ""))
 
+            # SSE 冒烟：对局进行中读取事件
+            try:
+                sse_ok = _check_sse(base, sid)
+                record("SSE 流", sse_ok, "收到 snapshot 事件")
+            except Exception as exc:
+                record("SSE 流", False, str(exc))
+
             # 暂停 / 单步
             post_json(base + f"/api/session/{sid}/control", {"action": "pause"})
             snap = get_json(base + f"/api/session/{sid}/state")
@@ -330,13 +337,6 @@ def phase_web(quick: bool, screenshots: bool) -> None:
             record("回放数据", isinstance(replay, dict) and len(replay.get("frames", [])) > 0,
                    f"{len(replay.get('frames', []))} 帧")
 
-            # SSE 冒烟：读取几行事件
-            try:
-                sse_ok = _check_sse(base, sid)
-                record("SSE 流", sse_ok, "收到 snapshot 事件")
-            except Exception as exc:
-                record("SSE 流", False, str(exc))
-
             exp = post_json(base + f"/api/session/{sid}/export", {"format": "json"})
             url = exp.get("url", "")
             code, _, _ = http("GET", base + url) if url else (0, {}, b"")
@@ -344,7 +344,7 @@ def phase_web(quick: bool, screenshots: bool) -> None:
 
         # 静态页面 / 安全
         code, _, raw = http("GET", base + "/")
-        record("首页 HTML", code == 200 and b"<html" in raw.lower() or code == 200,
+        record("首页 HTML", code == 200 and b"<html" in raw.lower(),
                f"HTTP {code}, {len(raw)} B")
         code, _, _ = http("GET", base + "/static/../lite3_arena/cli.py")
         record("静态目录穿越防护", code in (400, 403, 404), f"HTTP {code}")
@@ -409,7 +409,7 @@ def _take_screenshots(base: str) -> None:
     if not EDGE.exists():
         record("Edge 截图", True, "未找到 Edge，跳过", skipped=True)
         return
-    outdir = ROOT / "docs" / "images"
+    outdir = OUT / "images"
     outdir.mkdir(parents=True, exist_ok=True)
     views = {
         "accept_match.png": "/?mock=1#match",
