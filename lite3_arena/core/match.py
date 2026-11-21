@@ -953,6 +953,8 @@ class MatchEngine:
                 mobility_ok=bool(state.mobility_ok) and not self._forced_fail[i],
                 contact=i in contact_dogs,
                 joint_pos=state.joint_pos,
+                base_z=state.base_z,
+                base_quat=state.base_quat,
             ))
         return (out[0], out[1])
 
@@ -1097,6 +1099,10 @@ class MatchEngine:
             }
             if state.joint_pos is not None:
                 item["joint"] = [float(v) for v in state.joint_pos]
+            if state.base_z is not None:
+                item["base"] = {"z": float(state.base_z)}
+                if state.base_quat is not None:
+                    item["base"]["q"] = [float(v) for v in state.base_quat]
             dog_items.append(item)
         frame = FrameRecord(
             t=float(t),

@@ -477,6 +477,8 @@ class MuJoCoDynamics:
                     mobility_ok=mobility,
                     contact=dog in contact,
                     joint_pos=joint_pos,
+                    base_z=base_z,
+                    base_quat=quat,
                 )
             )
         self._dog_states = (states[0], states[1])

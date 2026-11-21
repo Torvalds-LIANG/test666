@@ -243,6 +243,10 @@ class DogState:                       # 真实状态（引擎/渲染用，不给
     alive: bool = True                # mobility_failure 后 False
     mobility_ok: bool = True
     contact: bool = False             # 本步是否接触对方
+    # v1.1 新增（Web 3D 用，均可选；平面后端为 None，MuJoCo 后端填真实值）：
+    joint_pos: tuple[float, ...] | None = None          # 12 关节角（FL/FR/HL/HR × HipX/HipY/Knee）
+    base_z: float | None = None                          # 基座中心真实高度（m）
+    base_quat: tuple[float, float, float, float] | None = None  # 基座四元数 [w,x,y,z]（MuJoCo 世界系 z-up）
 
 @dataclass
 class RoundResult:

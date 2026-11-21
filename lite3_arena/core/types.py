@@ -765,6 +765,9 @@ class DogState:
     contact: bool = False
     # MuJoCo 后端可选：12 关节角（可视化/回放用）
     joint_pos: tuple[float, ...] | None = None
+    # MuJoCo 后端可选：真实基座高度/姿态（Web 3D 显示真实物理姿态；平面后端为 None）
+    base_z: float | None = None
+    base_quat: tuple[float, float, float, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return to_dict(self)
