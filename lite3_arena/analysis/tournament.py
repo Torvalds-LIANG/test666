@@ -1426,11 +1426,14 @@ def _validate_strategy_ids(cfg: TournamentConfig) -> None:
             importlib.import_module(str(module_name))
         except Exception:  # pragma: no cover - worker 会再尝试并记录
             pass
-    if cfg.plugin_dir:
+    # 与 Web/CLI 的策略注册保持一致：未显式给 plugin_dir 时也要加载默认插件目录，
+    # 否则 Web 里能选到的插件策略（如 example_shadow）会在锦标赛父进程校验时被误判为未知。
+    plugin_dir = cfg.plugin_dir or str(PLUGINS_DIR / "strategies")
+    if plugin_dir:
         try:
             from lite3_arena.strategies.base import load_plugins
 
-            load_plugins(cfg.plugin_dir)
+            load_plugins(plugin_dir)
         except Exception:  # pragma: no cover
             pass
     try:

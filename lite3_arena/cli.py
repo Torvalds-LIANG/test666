@@ -671,10 +671,32 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+
+def _load_default_plugins() -> None:
+    """加载默认插件策略目录（``plugins/strategies``）。
+
+    CLI 与 Web 的行为必须一致：Web 启动时会加载插件，所以 Web 策略列表里能看到
+    ``example_shadow``；如果 CLI 的 match/tournament 不加载插件，就会出现
+    "Web 里能选、命令行却报未知策略" 的问题（2026-11-22 修复）。
+    """
+    try:
+        from lite3_arena.strategies.base import load_plugins
+    except Exception:  # pragma: no cover - 策略库异常不应阻断 CLI 启动
+        return
+    plugin_dir = PROJECT_ROOT / "plugins" / "strategies"
+    if not plugin_dir.is_dir():
+        return
+    try:
+        load_plugins(str(plugin_dir))
+    except Exception:  # pragma: no cover - 单个插件错误不阻断其它命令
+        pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _ensure_utf8_stdout()
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
+    _load_default_plugins()
     try:
         return int(args.func(args) or 0)
     except CliError as exc:

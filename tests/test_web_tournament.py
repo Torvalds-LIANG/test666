@@ -603,3 +603,48 @@ def test_real_cli_tournament_end_to_end(tmp_path):
             assert status == 200
     finally:
         close_server(server)
+
+
+@pytest.mark.skipif(not _real_cli_ready(), reason="真实 CLI / ANALYSIS / 策略库尚未就绪")
+def test_real_cli_tournament_with_plugin_strategy(tmp_path):
+    """Web 锦标赛选择插件策略（example_shadow）时端到端可用（回归 2026-11-22 报错）。"""
+    from lite3_arena import PROJECT_ROOT
+
+    if not (PROJECT_ROOT / "plugins" / "strategies" / "example_strategy.py").is_file():
+        pytest.skip("示例插件不存在")
+    manager = TaskManager(results_dir=tmp_path / "results")
+    server, port = create_server(
+        port=0,
+        static_dir=tmp_path / "nostatic",
+        exports_dir=tmp_path / "exports",
+        replays_dir=tmp_path / "replays",
+        docs_dir=tmp_path / "docs",
+        task_manager=manager,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        _wait_ready(port, timeout=20.0)
+        client = Client(port)
+        body = {
+            "strategies": ["example_shadow", "hold_center"],
+            "seeds_per_pair": 1,
+            "arena_ids": ["square_3m"],
+            "rules": {"rounds": 1, "round_seconds": 3.0},
+            "max_workers": 1,
+            "seed_base": 3,
+        }
+        status, _headers, created = client.post("/api/tournament", body)
+        assert status == 200, created
+        task_id = created["tournament_id"]
+        final = _poll_tournament(client, task_id, timeout=120.0)
+        assert final["status"] == "done", final["error"]
+        result = final["result"]
+        assert result is not None and result.get("matches")
+        ratings = result.get("ratings") or {}
+        match_ids = {str(m.get("a_id", "")) for m in result["matches"]} | {
+            str(m.get("b_id", "")) for m in result["matches"]
+        }
+        assert "example_shadow" in ratings or "example_shadow" in match_ids
+    finally:
+        close_server(server)
