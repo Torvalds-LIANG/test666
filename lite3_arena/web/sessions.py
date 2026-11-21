@@ -430,7 +430,7 @@ def _parse_agents(value: Any, deps: CoreDeps) -> tuple[AgentConfig, AgentConfig]
             raise ConfigError(f"{where}.strategy 不能为空")
         spec = _parse_strategy_spec(strategy_raw, where)
         _validate_strategy(spec, where, deps)
-        robot = _parse_preset(item.get("robot"), "get_robot", "lite3_pro", deps,
+        robot = _parse_preset(item.get("robot"), "get_robot", "lite3_factory", deps,
                               f"{where}.robot")
         sensor = _parse_preset(item.get("sensor"), "get_sensor", "realistic", deps,
                                f"{where}.sensor")

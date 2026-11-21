@@ -84,8 +84,9 @@ export class LabView {
                 <label class="field"><span>后端</span>
                   <select class="input" id="lab-backend">
                     <option value="planar" ${lab.backend === 'planar' ? 'selected' : ''}>planar</option>
-                    <option value="mujoco" ${lab.backend === 'mujoco' ? 'selected' : ''} ${backendInfo().mujoco ? '' : 'disabled'}>mujoco</option>
+                    <option value="mujoco" title="MuJoCo 内置步态为演示实现（非原厂步态），不能作为机器狗能力依据；策略评估请用 planar + 原厂步态档案" ${lab.backend === 'mujoco' ? 'selected' : ''} ${backendInfo().mujoco ? '' : 'disabled'}>mujoco 演示步态（非原厂）</option>
                   </select>
+                  <div class="muted small" style="line-height:1.45">MuJoCo 内置步态是本平台演示实现（非原厂步态），仅用于 3D/物理观感；策略评估请用 planar + 原厂步态档案。</div>
                 </label>
                 <label class="field"><span>规则预设</span><select class="input" id="lab-rules">${ruleOptions(rulesList, lab)}</select></label>
                 <label class="field"><span>出生点预设</span><select class="input" id="lab-spawn">${spawnOptions(spawns, lab)}</select></label>

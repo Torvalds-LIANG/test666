@@ -594,7 +594,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--a", required=True, help="A 策略：id 或 id:参数=值,...")
     sp.add_argument("--b", required=True, help="B 策略：id 或 id:参数=值,...")
     sp.add_argument("--arena", default="square_3m", help="场地 id（见 list arenas）")
-    sp.add_argument("--robot", default="lite3_pro", help="机器人档案")
+    sp.add_argument("--robot", default="lite3_factory", help="机器人档案（默认原厂步态 lite3_factory）")
     sp.add_argument("--sensor", default="realistic", help="感知档案（A/B 共用）")
     sp.add_argument("--sensor-a", default="", help="A 感知档案（覆盖 --sensor）")
     sp.add_argument("--sensor-b", default="", help="B 感知档案（覆盖 --sensor）")

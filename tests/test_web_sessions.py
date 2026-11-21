@@ -330,7 +330,7 @@ class FakeProfiles:
     def get_robot(self, value: Any) -> RobotProfile:
         if isinstance(value, dict):
             return RobotProfile.from_dict(value)
-        if value in (None, "lite3_pro"):
+        if value in (None, "lite3_pro", "lite3_factory"):
             return RobotProfile()
         raise KeyError(value)
 

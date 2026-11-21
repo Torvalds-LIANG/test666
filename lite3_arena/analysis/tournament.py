@@ -119,6 +119,8 @@ class TournamentConfig:
     out_dir: str = ""
     # ---- 扩展字段（可选，均有默认值）----
     backend: str = "planar"
+    #: 机器人能力档案（预设名或 RobotProfile 对象）。Game2 备赛默认原厂步态档。
+    robot: str | RobotProfile = "lite3_factory"
     engine_factory: str = ""                 # ""=CORE；"mock"=自测假引擎；"module:attr"/"path.py:attr"
     sensor_rotation: str = "per_strategy"    # per_strategy | per_match
     plugin_dir: str = ""                     # 默认使用项目 plugins/strategies
@@ -307,6 +309,7 @@ def tournament_config_from_dict(d: Mapping[str, Any]) -> TournamentConfig:
         save_replays=bool(data.get("save_replays", False)),
         out_dir=str(data.get("out_dir", "") or ""),
         backend=str(data.get("backend", "planar") or "planar"),
+        robot=data.get("robot", "lite3_factory") or "lite3_factory",
         engine_factory=str(data.get("engine_factory", "") or ""),
         sensor_rotation=str(data.get("sensor_rotation", "per_strategy") or "per_strategy"),
         plugin_dir=str(data.get("plugin_dir", "") or ""),
@@ -426,6 +429,26 @@ def _default_arena_pool() -> list[ArenaSpec]:
         except Exception:  # pragma: no cover - 退化到兜底
             pass
     return list(_fallback_arena_table().values())
+
+
+def resolve_robot_profile(value: RobotProfile | str | Mapping[str, Any]) -> RobotProfile:
+    """解析机器人能力档案：预设名 / dict / RobotProfile；CORE 缺失时退回默认 RobotProfile。"""
+    if isinstance(value, RobotProfile):
+        return value
+    if isinstance(value, Mapping):
+        return RobotProfile.from_dict(dict(value))
+    if not isinstance(value, str):
+        raise TypeError(f"无法解析机器人档案: {value!r}")
+    profiles = _import_core("profiles")
+    if profiles is not None:
+        try:
+            return profiles.get_robot(value)
+        except KeyError:
+            avail = ", ".join(sorted(getattr(profiles, "ROBOT_PRESETS", {}))) or "<none>"
+            raise KeyError(f"未知机器人档案 {value!r}；可用：{avail}") from None
+        except AttributeError:
+            pass
+    return RobotProfile()
 
 
 def resolve_sensor_profile(value: SensorProfile | str | Mapping[str, Any]) -> SensorProfile:
@@ -830,8 +853,9 @@ def _resolved_config_payload(
     rules: RulesConfig,
     spawn: SpawnConfig,
     total_matches: int,
+    robot: RobotProfile | None = None,
 ) -> dict[str, Any]:
-    robot = RobotProfile()
+    robot = robot if robot is not None else RobotProfile()
     return {
         "tournament_id": tournament_id,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -920,6 +944,7 @@ def _build_tournament_tasks(
     sensors: Sequence[SensorProfile],
     rules: RulesConfig,
     spawn: SpawnConfig,
+    robot: RobotProfile,
     tournament_id: str,
     replay_dir: Path | None,
 ) -> list[dict[str, Any]]:
@@ -950,9 +975,9 @@ def _build_tournament_tasks(
                 sensor_a = sensors[a_index % len(sensors)]
                 sensor_b = sensors[b_index % len(sensors)]
             agents = (
-                AgentConfig(strategy=strategies[a_index], sensor=sensor_a,
+                AgentConfig(strategy=strategies[a_index], sensor=sensor_a, robot=robot,
                             display_name=keys[a_index]),
-                AgentConfig(strategy=strategies[b_index], sensor=sensor_b,
+                AgentConfig(strategy=strategies[b_index], sensor=sensor_b, robot=robot,
                             display_name=keys[b_index]),
             )
             match_config = MatchConfig(
@@ -1516,6 +1541,7 @@ def run_tournament(
     sensors = [resolve_sensor_profile(s) for s in cfg.sensors] or [SensorProfile()]
     rules = resolve_rules_config(cfg.rules)
     spawn = resolve_spawn_config(cfg.spawn)
+    robot = resolve_robot_profile(cfg.robot)
 
     tasks = _build_tournament_tasks(
         cfg,
@@ -1525,12 +1551,14 @@ def run_tournament(
         sensors=sensors,
         rules=rules,
         spawn=spawn,
+        robot=robot,
         tournament_id=tournament_id,
         replay_dir=replay_dir,
     )
     total_matches = len(tasks)
     config_payload = _resolved_config_payload(
-        cfg, tournament_id, keys, names, arenas, sensors, rules, spawn, total_matches
+        cfg, tournament_id, keys, names, arenas, sensors, rules, spawn, total_matches,
+        robot=robot,
     )
     try:
         (out_dir / "config.json").write_text(

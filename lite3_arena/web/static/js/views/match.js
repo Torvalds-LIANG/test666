@@ -185,7 +185,7 @@ export class MatchView {
                 <span class="control-label">后端</span>
                 <select class="input input-sm" id="m-backend" title="物理后端">
                   <option value="planar" ${lab.backend === 'planar' ? 'selected' : ''}>planar 平面</option>
-                  <option value="mujoco" ${lab.backend === 'mujoco' ? 'selected' : ''} ${backends.mujoco ? '' : 'disabled'}>mujoco 物理${backends.mujoco ? '' : '（不可用）'}</option>
+                  <option value="mujoco" title="MuJoCo 内置步态是平台演示实现（非原厂步态），仅用于 3D/物理观感；策略评估请用 planar" ${lab.backend === 'mujoco' ? 'selected' : ''} ${backends.mujoco ? '' : 'disabled'}>mujoco 演示步态${backends.mujoco ? '' : '（不可用）'}</option>
                 </select>
                 <button class="btn btn-sm" id="m-create" title="使用左侧配置新建会话">${icon('reset', 13)} 新建</button>
                 <button class="btn btn-sm btn-primary" id="m-start">${icon('play', 13)} 开始</button>
@@ -1136,7 +1136,7 @@ export class MatchView {
     const st = r.getStats ? r.getStats() : { quality: 'high', fps: 0, backend: '运动学演示' };
     const qualityText = st.quality === 'low' ? '软件渲染' : '硬件加速';
     const joints = dogsHaveJoints(this.snapshot && this.snapshot.dogs);
-    const backend = joints ? 'MuJoCo 物理关节' : (st.backend || '运动学演示');
+    const backend = joints ? 'MuJoCo 物理关节（演示步态）' : (st.backend || '运动学演示');
     const fps = fpsOverride || st.fps || 0;
     const tris = st.triangles ? ` · ${(st.triangles / 1000).toFixed(0)}k 三角形/帧` : '';
     els.stats3dText.textContent = `3D · ${qualityText} · ${backend} · ${fps} FPS${tris}`;

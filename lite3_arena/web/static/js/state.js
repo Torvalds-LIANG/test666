@@ -151,14 +151,14 @@ export function defaultLabConfig(meta) {
     {
       strategyId: pick(0),
       params: {},
-      robot: (meta?.presets?.robots?.[0]?.id) || 'lite3_pro',
+      robot: (meta?.presets?.robots?.[0]?.id) || 'lite3_factory',
       sensor: 'realistic',
       displayName: 'A 队 · 蓝',
     },
     {
       strategyId: pick(1),
       params: {},
-      robot: (meta?.presets?.robots?.[0]?.id) || 'lite3_pro',
+      robot: (meta?.presets?.robots?.[0]?.id) || 'lite3_factory',
       sensor: 'realistic',
       displayName: 'B 队 · 橙',
     },
@@ -190,7 +190,7 @@ function normalizeAgent(agent, fallback) {
   return {
     strategyId,
     params: { ...defaults, ...(base.params || {}), ...(agent?.params || {}) },
-    robot: agent?.robot || base.robot || 'lite3_pro',
+    robot: agent?.robot || base.robot || 'lite3_factory',
     sensor: agent?.sensor || base.sensor || 'realistic',
     displayName: agent?.displayName || base.displayName || '',
     robotObject: agent?.robotObject && typeof agent.robotObject === 'object' ? agent.robotObject : null,
@@ -423,7 +423,7 @@ export function buildSessionBody(cfg, opts = {}) {
         params: knownStrategyParams(agent.strategyId, agent.params),
         display_name: strat?.name || agent.strategyId,
       },
-      robot: agent.robotObject || agent.robot || 'lite3_pro',
+      robot: agent.robotObject || agent.robot || 'lite3_factory',
       sensor: agent.sensorObject || agent.sensor || 'realistic',
       display_name: agent.displayName || `${i === 0 ? 'A' : 'B'} 队`,
     };

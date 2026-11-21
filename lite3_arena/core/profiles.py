@@ -56,7 +56,7 @@ __all__ = [
     "reset_presets",
 ]
 
-DEFAULT_ROBOT = "lite3_pro"
+DEFAULT_ROBOT = "lite3_factory"
 DEFAULT_SENSOR = "realistic"
 DEFAULT_RULES = "official_corrected"
 DEFAULT_SPAWN = "symmetric"
@@ -65,6 +65,46 @@ DEFAULT_SPAWN = "symmetric"
 # ---------------------------------------------------------------------------
 # 机器人档案
 # ---------------------------------------------------------------------------
+
+
+
+def _robot_lite3_factory() -> RobotProfile:
+    """原厂步态档案（Game2 备赛推荐）：官方 SDK 速度指令上限 + 保守响应估计。
+
+    比赛机器狗的移动由**原厂步态**执行（低/中/高速挡），上层策略只输出速度指令；
+    本档案对应"原厂步态 + SDK 速度指令"的真实使用方式：
+      * 0x0140 前后 [-1.0, +1.0] m/s、0x0145 横移 [-0.5, +0.5] m/s、0x0141 偏航 [-1.5, +1.5] rad/s；
+      * 真机目前只验证过 0.2~0.3 m/s（Game1 记录），加速度/转向响应按保守估计；
+      * **不要**用本平台 MuJoCo 内置演示步态的能力来替代本档案：那是我方一次失败的仿真步态尝试，
+        只用于 3D 展示，不代表原厂步态。
+    真机标定后请按实测修改本档案（见 docs/真机迁移说明.md）。
+    """
+    return RobotProfile(
+        id="lite3_factory",
+        name="原厂步态（SDK 速度指令·备赛推荐）",
+        mass_kg=12.9,
+        body_length_m=0.61,
+        body_width_m=0.37,
+        vx_max=1.00,
+        vx_min=-1.00,
+        vy_max=0.50,
+        wz_max=1.50,
+        a_forward_max=3.0,
+        a_backward_max=2.5,
+        a_lateral_max=2.5,
+        alpha_max=8.0,
+        vel_tau=0.15,
+        yaw_tau=0.12,
+        brake_decel=4.5,
+        actuation_latency_s=0.06,
+        command_deadband=0.02,
+        velocity_noise=0.0,
+        description=(
+            "原厂步态 + SDK 速度指令的备赛推荐档案：前后 ±1.0 m/s、横移 ±0.5 m/s、偏航 ±1.5 rad/s；"
+            "加速度/转向按保守估计（a=3.0/2.5 m/s²、延迟 60 ms）；真机只实测过 0.2~0.3 m/s，"
+            "建议再用实机标定。MuJoCo 内置演示步态不代表本档案能力。"
+        ),
+    )
 
 
 def _robot_lite3_pro() -> RobotProfile:
@@ -393,6 +433,7 @@ def _spawn_near_edge() -> SpawnConfig:
 ROBOT_PRESETS: dict[str, RobotProfile] = {
     r.id: r
     for r in (
+        _robot_lite3_factory(),
         _robot_lite3_pro(),
         _robot_lite3_sdk(),
         _robot_lite3_fast(),
@@ -418,7 +459,7 @@ SPAWN_PRESETS: dict[str, SpawnConfig] = {
     "near_edge": _spawn_near_edge(),
 }
 
-ROBOT_ORDER = ("lite3_pro", "lite3_sdk", "lite3_fast", "lite3_slow", "lite3_ideal")
+ROBOT_ORDER = ("lite3_factory", "lite3_pro", "lite3_sdk", "lite3_fast", "lite3_slow", "lite3_ideal")
 SENSOR_ORDER = ("ideal", "realistic", "harsh")
 RULES_ORDER = ("official_corrected", "experiment_push", "quick_test")
 SPAWN_ORDER = ("symmetric", "random", "fixed", "near_edge")
@@ -533,6 +574,7 @@ def reset_presets() -> None:
     ROBOT_PRESETS = {
         r.id: r
         for r in (
+            _robot_lite3_factory(),
             _robot_lite3_pro(),
             _robot_lite3_sdk(),
             _robot_lite3_fast(),

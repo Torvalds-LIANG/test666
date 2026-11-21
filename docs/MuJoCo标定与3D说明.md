@@ -1,5 +1,11 @@
 # Lite3 MuJoCo 物理后端 · 标定与 3D 可视化说明（M6）
 
+> ⚠️ **重要（2026-11-21 更正）**：本后端驱动狗运动的 IK-trot 控制器是我方一次**失败的自研步态尝试**，
+> **不是比赛机器狗使用的原厂步态**。因此本后端仅用于 **3D 渲染/观感/答辩演示**；
+> 其标定结果（`data/mujoco_calibration.json` 的 suggested profile）**不代表原厂步态/真机能力**，
+> 不能作为机器人能力或战术物理可行性的依据。备赛训练请用 `planar` + `lite3_factory`（原厂步态）档案，
+> 详见 `docs/备赛训练与步态说明.md`。
+
 > 模块：`lite3_arena.mujoco`　资产：`assets/lite3_mjcf/`　标定：`data/mujoco_calibration.json`
 > 环境：Windows 11 + Python 3.12 + **mujoco 4.0.1**（本机 CPU，无需 GPU）
 > 关联契约：`docs/DESIGN.md` §11、§11.5.2、§14 M6
@@ -304,7 +310,7 @@ controller / measurements / suggested_robot_profile / notes / elapsed_s`。
 ```
 
 使用建议：**只把与 MuJoCo 后端配对时**用这份 profile（`agents[i].robot` 换成标定值），
-这样平面/真物理两种后端的速度上限语义一致；默认平面后端仍用 `lite3_pro`
+这样平面/真物理两种后端的速度上限语义一致；默认平面后端现在用 `lite3_factory`（原厂步态）
 （vx_max=1.2）以保持游戏节奏。`mass_kg` 是 MJCF 实测单狗质量（11.938 kg，
 DESIGN 默认 12.9 kg 为名义值）。
 

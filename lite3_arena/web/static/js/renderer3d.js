@@ -821,7 +821,7 @@ export class Renderer3D {
   /** 当前数据来源徽标：'MuJoCo 物理关节' / '运动学演示'。 */
   getBackendLabel(hasJoints) {
     const joints = hasJoints != null ? hasJoints : this.dogs.some((d) => d && Array.isArray(d.jointPos) && d.jointPos.length === 12);
-    if (joints) return 'MuJoCo 物理关节';
+    if (joints) return 'MuJoCo 物理关节（演示步态）';
     return this.backend === 'mujoco' ? 'MuJoCo（等待关节数据）' : '运动学演示';
   }
 

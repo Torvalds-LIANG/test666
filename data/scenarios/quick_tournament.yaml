@@ -10,6 +10,7 @@ seeds_per_pair: 4
 sensors: [realistic]
 rules: official_corrected
 spawn: symmetric
+robot: lite3_factory
 seed_base: 1000
 max_workers: 0
 save_replays: false

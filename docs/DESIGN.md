@@ -856,7 +856,7 @@ python -m lite3_arena mujoco    calibrate|view|bench
 - 回合/比赛状态机：`idle → running → round_end → inter_round → running → ... → match_end`。
 
 ## 附录 B：预设档案
-- Robot：`lite3_pro`（默认）、`lite3_fast`（vx_max=1.5, a_forward=6.5，激进实验）、`lite3_slow`（vx_max=0.7，对照组）。
+- Robot：`lite3_factory`（**默认**，原厂步态 + SDK 速度指令上限）、`lite3_pro`（自定义步态假设档，vx_max=1.0/wz=2.0）、`lite3_sdk`（严格 SDK 限幅）、`lite3_fast`（激进实验）、`lite3_slow`（对照组）。
 - Sensor：`ideal`、`realistic`（默认）、`harsh`。
 - Rules：`official_corrected`（默认：fault + body + 3×45s + draw）、`experiment_push`（push 模式，允许推挤）。
 - Spawn：`symmetric`（默认）、`random`、`fixed`、`near_edge`。
