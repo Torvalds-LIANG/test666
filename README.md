@@ -6,7 +6,9 @@
 
 ![对战界面：两只 Lite3 在 3×3 m 场地内对抗](docs/images/ui_match.png)
 
-> 更多界面截图见 [`docs/界面使用说明.md`](docs/界面使用说明.md)（对战/场地编辑/策略实验室/锦标赛/回放/缺陷搜索）。
+![3D 视角：官方 Lite3 网格 + 12 自由度真实关节（MuJoCo 物理后端）](docs/images/ui_3d_real.png)
+
+> 更多界面截图见 [`docs/界面使用说明.md`](docs/界面使用说明.md)（含 3D 观战章节）；3D 技术细节见 [`docs/3D渲染说明.md`](docs/3D渲染说明.md)。
 
 ![状态](https://img.shields.io/badge/status-active-brightgreen) ![python](https://img.shields.io/badge/python-3.12-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
@@ -25,7 +27,7 @@ Game 2 更正后的规则是"各用一套算法，把对方逼出界、且不能
 - 👁 **感知不完美模型**：前向相机 FOV/量程/检出延迟/位置噪声、里程计漂移、陀螺零偏、执行延迟/死区——
   这里是"卡对方 bug"的土壤；可切换 ideal / realistic / harsh，也可 A/B 分别设置（做鲁棒性对比）。
 - 🖥 **本地 Web 界面**：浏览器内完成放置机器狗、编辑不规则场地、选择与调参策略、实时观战（调试叠加 FOV/认知位姿/边界危险带/轨迹）、回放、锦标赛看板。
-- 🧊 **真 3D 视角（v1.1）**：three.js + 官方 Lite3 STL 网格 + 12 自由度真实关节骨架实时渲染；MuJoCo 后端显示真实物理关节/基座位姿，平面后端用 IK 运动学步态演示；支持相机轨道/跟随、阴影、3D 场地/FOV/轨迹。详见 `docs/3D渲染说明.md`。
+- 🧊 **真 3D 视角（v1.1）**：three.js + 官方 Lite3 STL 网格 + 12 自由度真实关节骨架实时渲染；MuJoCo 后端显示真实物理关节/基座位姿，平面后端用 IK 运动学步态演示；支持相机轨道/跟随、阴影、3D 场地/FOV/轨迹。另提供 **MuJoCo 真物理 3D 渲染导出**（`mujoco render`，示例动图 [docs/images/mujoco_3d_showcase.gif](docs/images/mujoco_3d_showcase.gif)）。详见 `docs/3D渲染说明.md`。
 - 🏆 **批量实验**：多策略 × 多种子 × 多场地 × 多感知难度的锦标赛；Elo 排行、胜率矩阵、结局分布、指标图表、
   自包含 HTML 报告（可离线分享）。
 - 🐞 **缺陷搜索**：针对某个策略自动搜索种子/场地/初始条件/感知难度，找出最容易被"卡 bug"的失败场景并给出回放。
@@ -137,7 +139,12 @@ lite3-arena-lab/
 - **缺陷搜索**：`results/demo/bugfind/bug_report.{json,html}`（对 `hold_center` 的 270 场场景扫描：找出它最容易被 `herd_edge` 逼出界的场景 + 最差 12 场回放）
 - **验收证据**：`results/_accept/`（37 项端到端检查 JSON/日志/junit/截图）、`results/smoke_tournament_real/`、`results/bugfind_demo/`
 
-界面截图见 [`docs/images/`](docs/images/)（对战/场地/策略实验室/锦标赛/回放/缺陷搜索，共 8 张）与 [`docs/界面使用说明.md`](docs/界面使用说明.md)。
+界面截图见 [`docs/images/`](docs/images/)：
+- 2D：对战/场地/策略实验室/锦标赛/回放/缺陷搜索（`ui_*.png`）
+- 3D：`ui_3d_mock.png`（Mock）、`ui_3d_real.png`（真实 MuJoCo 物理关节）、`ui_3d_real_planar.png`（真实 planar）、`ui_3d_replay.png`（3D 回放）
+- MuJoCo 真物理 3D 渲染：`mujoco_3d_frame.png` / `mujoco_3d_showcase.gif`（`python -m lite3_arena mujoco render` 导出）
+
+> 🌐 浏览器直达 3D：`http://127.0.0.1:8765/?view3d=1#match`（真实后端自动开赛可加 `&autostart=1`；Mock 演示 `?mock=1&view3d=1#match`）。
 
 ## 6. 文档索引
 
@@ -194,7 +201,8 @@ lite3-arena-lab/
 
 ## 9. 致谢与来源
 
-- Lite3 官方 MJCF 模型：`DeepRoboticsLab/deep_robotics_model`（MuJoCo 格式，详见 `assets/lite3_mjcf/README.md`）。
+- Lite3 官方 MJCF/STL 模型：`DeepRoboticsLab/deep_robotics_model`（MuJoCo 格式，详见 `assets/lite3_mjcf/README.md`；Web 3D 使用官方 STL 网格）。
+- Web 3D 渲染：[three.js](https://threejs.org/) r160.1（MIT，离线内置，许可证见 `lite3_arena/web/static/js/lib/THREE_LICENSE.txt`）。
 - 本机 Game 1（100m 竞速）开发资料：`C:/Users/25504/Desktop/Lite3/`（运动学/步态/部署经验被用于参数标定与设计参考）。
 - 课程资料：AIE1901 Game 2 Student Guide（AIStation 工作流）。
 

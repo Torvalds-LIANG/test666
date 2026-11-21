@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -157,6 +158,26 @@ def phase_env() -> None:
 
     code, out = run([str(PY), "-c", "import mujoco; print(mujoco.__version__)"], timeout=120)
     record("MuJoCo 可用性", code == 0, out.strip() or "不可用（可选）", skipped=code != 0)
+
+    # Web 3D 资产
+    from pathlib import Path as _Path
+    model3d = ROOT / "lite3_arena" / "web" / "static" / "models" / "lite3" / "model.json"
+    torso = ROOT / "lite3_arena" / "web" / "static" / "models" / "lite3" / "meshes" / "torso.stl"
+    three = ROOT / "lite3_arena" / "web" / "static" / "js" / "lib" / "three.module.js"
+    ok_3d = model3d.exists() and torso.exists() and three.exists() \
+        and model3d.stat().st_size > 5000 and torso.stat().st_size > 500000 \
+        and three.stat().st_size > 300000
+    record("Web 3D 资产（model/STL/three.js）", ok_3d,
+           f"model={model3d.stat().st_size if model3d.exists() else 0}B, "
+           f"torso={torso.stat().st_size if torso.exists() else 0}B, "
+           f"three={three.stat().st_size if three.exists() else 0}B")
+    import shutil as _shutil
+    if _shutil.which("node"):
+        code, out = run(["node", "scripts/check_web3d.mjs"], timeout=180)
+        tail = " ".join(out.strip().splitlines()[-2:])[-300:]
+        record("3D 骨架/网格数值自检（node）", code == 0 and "0 failed" in out, tail)
+    else:
+        record("3D 骨架/网格数值自检（node）", True, "未安装 node，跳过", skipped=True)
 
 
 # ---------------------------------------------------------------------------
@@ -349,6 +370,17 @@ def phase_web(quick: bool, screenshots: bool) -> None:
         code, _, _ = http("GET", base + "/static/../lite3_arena/cli.py")
         record("静态目录穿越防护", code in (400, 403, 404), f"HTTP {code}")
 
+        # 3D 资产经 HTTP 可达
+        try:
+            c1, _, r1 = http("GET", base + "/static/models/lite3/model.json")
+            c2, _, r2 = http("GET", base + "/static/models/lite3/meshes/torso.stl")
+            c3, _, r3 = http("GET", base + "/static/js/lib/three.module.js")
+            record("HTTP 3D 资产", c1 == 200 and len(r1) > 5000 and c2 == 200
+                   and len(r2) > 500000 and c3 == 200 and len(r3) > 300000,
+                   f"model={len(r1)}B torso={len(r2)}B three={len(r3)}B")
+        except Exception as exc:
+            record("HTTP 3D 资产", False, str(exc))
+
         # 锦标赛异步任务
         if quick:
             record("Web 锦标赛任务", True, "quick 模式跳过", skipped=True)
@@ -417,14 +449,32 @@ def _take_screenshots(base: str) -> None:
         "accept_strategy.png": "/?mock=1#strategy",
         "accept_tournament.png": "/?mock=1#tournament",
         "accept_replay.png": "/?mock=1#replay",
+        # 3D 视角（v1.1）：mock 模式自动开一局 + 直接进 3D
+        "accept_3d_match.png": "/?mock=1&view3d=1#match",
+        "accept_3d_replay.png": "/?mock=1&view3d=1#replay",
     }
     for name, route in views.items():
         path = outdir / name
         code, out = run([str(EDGE), "--headless=new", "--disable-gpu", "--no-sandbox",
                          "--hide-scrollbars", f"--window-size=1600,1000",
-                         f"--screenshot={path}", base + route], timeout=120)
+                         "--virtual-time-budget=20000",
+                         f"--screenshot={path}", base + route], timeout=180)
         ok = path.exists() and path.stat().st_size > 8000
         record(f"截图 {name}", ok, f"{path.stat().st_size} B" if path.exists() else out[-300:])
+    # 真实后端 3D：页面有常驻 SSE + rAF，`--virtual-time-budget` 会挂起，改用 CDP（Node 内置 WebSocket）
+    path = outdir / "accept_3d_real.png"
+    cdp = ROOT / "scripts" / "cdp_screenshot.mjs"
+    if shutil.which("node") and cdp.exists():
+        code, out = run(["node", str(cdp), "--url",
+                         base + "/?view3d=1&autostart=1#match",
+                         "--out", str(path), "--wait", "9000"], timeout=180)
+        ok = path.exists() and path.stat().st_size > 8000
+        no_js_error = '"consoleErrors": []' in out and '"exceptions": []' in out
+        record("截图 accept_3d_real.png（CDP + 0 JS error）", bool(ok and no_js_error),
+               f"{path.stat().st_size} B；consoleErrors/exceptions=[]"
+               if (ok and no_js_error) else out[-500:])
+    else:
+        record("截图 accept_3d_real.png（CDP）", True, "未安装 node / 缺 CDP 脚本，跳过", skipped=True)
 
 
 # ---------------------------------------------------------------------------
@@ -447,6 +497,10 @@ def phase_mujoco(skip: bool) -> None:
     code, out = cli(["mujoco", "calibrate"], timeout=900)
     record("MuJoCo 标定", code == 0 and check_file(calib, 20),
            out.strip().splitlines()[-1] if out.strip() else "")
+    gif = ROOT / "results" / "mujoco_render" / "showcase.gif"
+    code, out = cli(["mujoco", "render"], timeout=600)
+    record("MuJoCo 3D 物理渲染导出（GIF）", code == 0 and check_file(gif, 100_000),
+           f"{gif.stat().st_size} B" if gif.exists() else (out.strip().splitlines()[-1] if out.strip() else ""))
 
 
 # ---------------------------------------------------------------------------

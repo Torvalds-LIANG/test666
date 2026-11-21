@@ -11,7 +11,7 @@
     python -m lite3_arena list       [strategies|arenas|presets|all]
     python -m lite3_arena selftest   [--quick]
     python -m lite3_arena bench      [--matches 8]
-    python -m lite3_arena mujoco     calibrate|view|bench
+    python -m lite3_arena mujoco     calibrate|view|bench|render
     python -m lite3_arena doctor      # 环境自检
 
 所有子命令都支持 ``--verbose``；退出码：0 成功、1 用户错误、2 环境错误。
@@ -530,6 +530,16 @@ def cmd_mujoco(args: argparse.Namespace) -> int:
             raise CliError("MuJoCo 交互窗口入口缺失", code=2)
         fn()
         return 0
+    if args.action == "render":
+        try:
+            from lite3_arena.mujoco import render as render_mod
+        except Exception as exc:  # pragma: no cover - 可选依赖
+            raise CliError(f"无法加载 MuJoCo 渲染模块: {exc}", code=2)
+        fn = getattr(render_mod, "run_render", None)
+        if fn is None:
+            raise CliError("MuJoCo 3D 渲染导出入口缺失（需要 render.run_render）", code=2)
+        fn()
+        return 0
     raise CliError(f"未知 mujoco 子命令: {args.action}")
 
 
@@ -652,7 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # mujoco
     sp = sub.add_parser("mujoco", help="MuJoCo 后端工具")
-    sp.add_argument("action", choices=["calibrate", "view", "bench"])
+    sp.add_argument("action", choices=["calibrate", "view", "bench", "render"])
     sp.set_defaults(func=cmd_mujoco)
 
     # doctor

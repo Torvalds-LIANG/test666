@@ -90,6 +90,10 @@ export function normEvent(raw) {
 function normDog(raw, index) {
   const pos = raw.pos || raw.p || [0, 0];
   const vel = raw.vel_body || raw.v || [0, 0];
+  const jointRaw = raw.joint_pos || raw.joint || null;
+  const baseRaw = raw.base && typeof raw.base === 'object' ? raw.base : null;
+  const baseZRaw = raw.base_z != null ? raw.base_z : baseRaw ? baseRaw.z : null;
+  const baseQuatRaw = raw.base_quat || (baseRaw && baseRaw.q) || null;
   return {
     id: raw.id ?? index,
     pos: [num(pos[0]), num(pos[1])],
@@ -98,7 +102,11 @@ function normDog(raw, index) {
     yawRate: num(raw.yaw_rate ?? raw.w),
     mobilityOk: raw.mobility_ok !== false && raw.alive !== false,
     contact: Boolean(raw.contact),
-    jointPos: raw.joint_pos || raw.joint || null,
+    // MuJoCo 3D 可视化字段（planar 为 null）
+    jointPos: Array.isArray(jointRaw) && jointRaw.length ? jointRaw.map((v) => num(v)) : null,
+    baseZ: baseZRaw != null && Number.isFinite(Number(baseZRaw)) ? Number(baseZRaw) : null,
+    baseQuat:
+      Array.isArray(baseQuatRaw) && baseQuatRaw.length === 4 ? baseQuatRaw.map((v) => num(v)) : null,
   };
 }
 

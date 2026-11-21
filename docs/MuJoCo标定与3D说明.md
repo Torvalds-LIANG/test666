@@ -18,7 +18,8 @@
 | 物理后端 | `lite3_arena.mujoco.backend.MuJoCoDynamics(config)` | 实现 `DynamicsBackend` 协议（DESIGN §11.5.2） |
 | 标定 | `python -m lite3_arena mujoco calibrate` / `calibrate.run_calibration()` | 写 `data/mujoco_calibration.json` |
 | 吞吐基准 | `python -m lite3_arena mujoco bench` / `calibrate.run_bench()` | 双狗真实物理的 steps/s、实时倍率 |
-| 离屏渲染验证 | `python -m lite3_arena.mujoco render` / `render.smoke_test()` | Windows 隐藏 GL 上下文出图（结论：**可行**） |
+| 离屏渲染验证 | `python -m lite3_arena.mujoco render --smoke` / `render.smoke_test()` | Windows 隐藏 GL 上下文出图（结论：**可行**） |
+| **3D 展示渲染** | `python -m lite3_arena mujoco render` / `render.run_render()` | 用 MuJoCo 真物理导出双狗对局 **showcase.gif**（960×540/160 帧/≈3.8 MB）+ 关键帧 + 元数据 |
 | 本地 3D 观看 | `python -m lite3_arena mujoco view` / `view.main()` | `mujoco.viewer.launch_passive` + 键盘控制 A 狗 |
 | 场景/模型摘要 | `python -m lite3_arena.mujoco info` | JSON 摘要（nq/nu/质量/两狗映射） |
 
@@ -330,6 +331,61 @@ DESIGN 默认 12.9 kg 为名义值）。
   的范围收敛要求，本期**不做** Web 端 JPEG 帧流/3D 画面，仅保留离线截图能力与
   本地查看器。
 
+### 7.1 3D 物理对局展示渲染（showcase GIF）
+
+在离屏渲染可行性基础上，`render.py` 增加了 **`run_render()`**：用 MuJoCo **真物理**
+（500 Hz，官方 Lite3 MJCF × 2 + IK-trot 步态控制器）驱动两只狗做一段脚本化对局，
+逐帧隐藏 GL 上下文离屏渲染，用 Pillow 合成 GIF——这是"3D 效果"的交付证据之一。
+
+```bat
+:: 默认：8 s / 960×540 @ 20 fps / 160 帧，输出 results/mujoco_render/showcase.gif
+.venv\Scripts\python.exe -m lite3_arena mujoco render
+:: 等价函数调用（Lead 的 cli.py 里 mujoco render action 直接调用它，可无参）
+.venv\Scripts\python.exe -c "from lite3_arena.mujoco.render import run_render; run_render()"
+:: 离屏渲染冒烟测试（旧功能保留）
+.venv\Scripts\python.exe -m lite3_arena.mujoco render --smoke
+```
+
+可选参数：`--out <目录>`、`--seconds 8`、`--fps 20`、`--width 960`、`--height 540`、
+`--no-caption`（不叠加角标）、`--no-evidence`（不写 assets 证据帧）。
+函数签名：`run_render(out_dir=None, seconds=8, width=960, height=540, fps=20, *,
+verbose=True, caption=True, evidence=True, max_gif_bytes=8_000_000)`。
+
+**脚本化的对局内容**（纯展示用途，不对应正式规则/计分）：两狗从相向而立开始 →
+0.5~4.2 s 相向行走并错身（侧向间距 1.8 m）→ 4.6~7.0 s 各自反向绕圈 → 7.0~7.6 s
+反向绕半圈 → 7.6 s 后急停、四腿站立。全程由步态控制器输出关节力矩，MuJoCo 真实
+积分；两只狗都**不穿模、不摔倒、无接触**（展示"真实物理"，而非 2D 假动画）。
+
+**产物**（默认 `results/mujoco_render/`，该目录被 .gitignore 忽略，可随时重跑）：
+
+| 文件 | 说明 |
+|---|---|
+| `showcase.gif` | **960×540、160 帧、20 fps、8 s、≈3.8 MB（≤8 MB 上限）**，循环播放 |
+| `frame_000.png` / `frame_053.png` / `frame_106.png` | 3 张关键帧（起始/错身/绕圈），960×540 RGB |
+| `render_meta.json` | 尺寸/fps/帧数/总耗时/渲染 fps/物理推进倍率/GIF 体积与编码耗时/引擎版本/对局运动统计（最小间距、最大倾角、是否摔倒、接触步数）等 |
+| `assets/lite3_mjcf/evidence/physics_render_frame.png` | 代表性证据帧（随仓库提交，中期绕圈画面） |
+| `assets/lite3_mjcf/evidence/showcase.gif` | GIF 证据副本（`run_render` 自动同步；注意当前 `.gitignore` 的 `*.gif` 规则会忽略它，如需入库要由 Lead 调整 .gitignore 或把 GIF 放到允许路径） |
+
+**实测（本机 Windows 11 + mujoco 4.0.1，`run_render()` 默认参数，两次运行）**：
+- GIF 3.5~3.8 MB / 160 帧 / 960×540 / 20 fps，GIF 编码 ≈0.5 s（256 色，Pillow MEDIANCUT 量化）；
+- 离屏渲染 **≈165~270 fps**（960×540，双狗+围栏；受机器负载影响），8 s 物理推进
+  **4.0~7.1× 实时**；
+- 整段导出墙钟 **≈8~13 s**（含场景编译/物理/渲染/GIF 编码），记录在
+  `render_meta.json` 的 `total_elapsed_s`；
+- 运动统计：最小间距 ≈1.08 m、最大倾角 ≈4.4°、无摔倒、无狗-狗接触。
+
+**实现要点 / 限制**：
+- 相机为"自由相机"逐帧脚本：跟踪两狗中点、依间距动态缩放（2.6~4.2 m）、
+  方位角缓慢摆动，保证两只狗与围栏始终在画面内；
+- MuJoCo 无 skybox 时远处背景为纯黑，`render.py` 做了**深色渐变背景替换**与
+  左下角英文角标（避开中文字体缺失问题）；均为后处理，不影响物理；
+- 展示脚本是**固定分镜**，不是策略对局，因此没有策略决策/感知/FOV 叠加；
+  要输出真实策略对局，需要接 `core.match` 回放数据（当前范围未做）；
+- GIF 体积超 `max_gif_bytes` 时会自动逐级降色（256→192→128→96→64），
+  仍保证 ≤8 MB；无 Pillow 时无法导出 GIF（会抛清晰的 RuntimeError/ImportError）；
+- 依赖 GL 环境：无 GPU/GL 的机器上 `run_render` 会返回 `ok=False` 与错误信息，
+  不会崩溃；`--smoke` 冒烟测试用于先验证环境。
+
 ---
 
 ## 8. 本地 3D 查看器（P3）
@@ -439,12 +495,12 @@ backend.close()
 
 | 路径 | 内容 |
 |---|---|
-| `assets/lite3_mjcf/` | 官方 Lite3 XML + meshes + `LICENSE.txt`（BSD-3）+ README + 渲染证据 |
+| `assets/lite3_mjcf/` | 官方 Lite3 XML + meshes + `LICENSE.txt`（BSD-3）+ README + 渲染证据（`evidence/offscreen_render_frame.png`、3D 展示证据帧 `evidence/physics_render_frame.png`） |
 | `lite3_arena/mujoco/scene.py` | 双狗 + 不规则围栏 + 地面/光照/相机场景合成（缓存、碰撞掩码、两种碰撞模式、模型映射） |
 | `lite3_arena/mujoco/controller.py` | 运动学 IK + trot 步态 + PD 力矩 + 姿态/速度反馈 + 启停/安全限幅 |
 | `lite3_arena/mujoco/backend.py` | `MuJoCoDynamics` 契约实现（500 Hz 子步、指令裁剪/限速/能力包络/姿态保护、接触检测、摔倒判定、降级） |
 | `lite3_arena/mujoco/calibrate.py` | 标定 + bench + 建议 RobotProfile（CLI/函数） |
-| `lite3_arena/mujoco/render.py` | 离屏渲染可行性（GLContext + Renderer，证据帧与 fps） |
+| `lite3_arena/mujoco/render.py` | 离屏渲染可行性（GLContext + Renderer）+ **3D 物理对局展示渲染 `run_render()`**（导出 showcase GIF/关键帧/元数据） |
 | `lite3_arena/mujoco/view.py` | 本地交互 3D 查看器（键盘控制 A 狗） |
 | `lite3_arena/mujoco/{__init__,__main__}.py` | 对外导出 / 子命令入口 |
 | `data/mujoco_calibration.json` | 标定输出（已生成，可复跑） |

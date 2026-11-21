@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import re
 import shutil
 import socket
@@ -30,6 +31,13 @@ IMAGES = ROOT / "docs" / "images"
 DOC = ROOT / "docs" / "界面使用说明.md"
 
 VIEW_MODULES = ["match", "arena", "lab", "tournament", "replay", "bugfind"]
+THREE_PATH = STATIC / "js" / "lib" / "three.module.js"
+THREE_LICENSE = STATIC / "js" / "lib" / "THREE_LICENSE.txt"
+FK_PATH = STATIC / "js" / "fk.js"
+STL_PATH = STATIC / "js" / "stl.js"
+MODEL3D_PATH = STATIC / "js" / "model3d.js"
+RENDERER3D_PATH = STATIC / "js" / "renderer3d.js"
+MODEL_DIR = STATIC / "models" / "lite3"
 REQUIRED_FILES = [
     "index.html",
     "styles.css",
@@ -41,6 +49,17 @@ REQUIRED_FILES = [
     "js/api.js",
     "js/renderer.js",
     "js/widgets.js",
+    "js/fk.js",
+    "js/stl.js",
+    "js/model3d.js",
+    "js/renderer3d.js",
+    "js/lib/three.module.js",
+    "js/lib/THREE_LICENSE.txt",
+    "models/lite3/model.json",
+    "models/lite3/meshes/torso.stl",
+    "models/lite3/meshes/hip.stl",
+    "models/lite3/meshes/thigh.stl",
+    "models/lite3/meshes/shank.stl",
     *[f"js/views/{name}.js" for name in VIEW_MODULES],
 ]
 SCREENSHOT_NAMES = [
@@ -50,6 +69,11 @@ SCREENSHOT_NAMES = [
     "ui_tournament.png",
     "ui_replay.png",
     "ui_bugfind.png",
+]
+SCREENSHOT_3D = [
+    "ui_3d_mock.png",
+    "ui_3d_real.png",
+    "ui_3d_replay.png",
 ]
 ALL_JS = None  # 延迟收集
 
@@ -109,7 +133,11 @@ def test_es_module_imports_resolve():
 
 
 def test_no_console_error_in_source():
+    # 第三方库（js/lib/，如 three.module.js）内部允许 console.error；自有代码必须用 console.warn
+    vendor = STATIC / "js" / "lib"
     for path in all_js_files():
+        if vendor in path.parents:
+            continue
         text = path.read_text(encoding="utf-8")
         assert "console.error(" not in text, f"{path.name} 使用了 console.error（约定用 console.warn）"
 
@@ -161,6 +189,82 @@ def test_js_syntax_with_node():
 
 
 # ---------------------------------------------------------------------------
+# 3D 资产 / 模块 / 视图集成
+# ---------------------------------------------------------------------------
+
+
+def test_3d_assets_exist_and_model_valid():
+    assert THREE_PATH.is_file() and THREE_PATH.stat().st_size > 300_000, "缺少离线 three.js"
+    assert THREE_LICENSE.is_file() and "MIT" in THREE_LICENSE.read_text(encoding="utf-8")
+    for path in (FK_PATH, STL_PATH, MODEL3D_PATH, RENDERER3D_PATH):
+        assert path.is_file() and path.stat().st_size > 1_000, f"缺少 3D 模块: {path.name}"
+    model = json.loads((MODEL_DIR / "model.json").read_text(encoding="utf-8"))
+    assert model["schema"] == "lite3arena.web3d.model.v1"
+    assert len(model["joint_order"]) == 12
+    assert [leg["id"] for leg in model["legs"]] == ["FL", "FR", "HL", "HR"]
+    assert 0.25 < model["stand_height_m"] < 0.45
+    assert model["foot_radius_m"] > 0
+    for info in model["meshes"].values():
+        path = MODEL_DIR / info["file"]
+        assert path.is_file() and path.stat().st_size == info["bytes"], info["file"]
+
+
+def test_3d_modules_offline_and_paths_relative():
+    model3d = MODEL3D_PATH.read_text(encoding="utf-8")
+    renderer3d = RENDERER3D_PATH.read_text(encoding="utf-8")
+    # 模型目录必须相对本模块解析（import.meta.url），不能硬编码项目绝对路径
+    assert "../models/lite3/" in model3d
+    assert "import.meta.url" in model3d
+    assert "C:/" not in model3d and "C:\\" not in model3d
+    # 3D 模块使用离线 three.js，不允许 CDN
+    assert "from './lib/three.module.js'" in renderer3d
+    assert "from './lib/three.module.js'" in model3d
+    for text, name in ((model3d, "model3d.js"), (renderer3d, "renderer3d.js")):
+        lowered = text.lower()
+        for bad in ("cdn.jsdelivr", "unpkg.com", "cdnjs.cloudflare", "https://threejs.org"):
+            assert bad not in lowered, f"{name} 含外链 {bad}"
+        assert "console.error(" not in text, f"{name} 使用 console.error"
+
+
+def test_3d_view_integration_and_toggles():
+    css = (STATIC / "styles.css").read_text(encoding="utf-8")
+    for token in (".canvas-3d", ".r3d-toolbar", ".r3d-dog-label", ".r3d-hint", ".view-mode-toggle", ".r3d-label-name"):
+        assert token in css, f"3D 样式缺少 {token}"
+    match_js = (STATIC / "js" / "views" / "match.js").read_text(encoding="utf-8")
+    replay_js = (STATIC / "js" / "views" / "replay.js").read_text(encoding="utf-8")
+    for src, name in ((match_js, "match.js"), (replay_js, "replay.js")):
+        assert "Renderer3D" in src, f"{name} 未接入 Renderer3D"
+        assert "3D 视角" in src and "2D 俯视" in src, f"{name} 缺少 2D/3D 切换"
+        assert "canvas-3d" in src
+        assert "dispose3d" in src, f"{name} 离开视图时未释放 3D 资源"
+    # URL 直达参数 & localStorage 记忆
+    state_js = (STATIC / "js" / "state.js").read_text(encoding="utf-8")
+    assert "view3d" in state_js and "autostart" in state_js
+    assert "lite3arena.viewMode.v1" in state_js
+    # 对战页真实后端无会话时支持 ?autostart=1（headless 截图）
+    assert "wantsAutostart" in match_js
+    # 首页声明 3D 能力并预加载模型清单
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert "lite3-arena-3d" in index
+    assert "/static/models/lite3/model.json" in index
+    # 3D 相机预设 & 后端徽标
+    for token in ("overview", "top", "followA", "followB", "MuJoCo 物理关节", "运动学演示"):
+        assert token in (match_js + replay_js) or token in (STATIC / "js" / "renderer3d.js").read_text(encoding="utf-8"), token
+
+
+def test_3d_screenshots_exist():
+    missing = [name for name in SCREENSHOT_3D if not (IMAGES / name).is_file()]
+    assert not missing, f"缺少 3D 截图: {missing}"
+    for name in SCREENSHOT_3D:
+        path = IMAGES / name
+        width, height = _png_size(path)
+        size = path.stat().st_size
+        assert width <= 1920 and width >= 1280, f"{name} 尺寸异常 {width}x{height}"
+        assert size <= 500 * 1024, f"{name} 体积 {size / 1024:.0f}KB > 500KB"
+        assert size > 40 * 1024, f"{name} 疑似黑屏/空白（{size / 1024:.0f}KB）"
+
+
+# ---------------------------------------------------------------------------
 # 截图规格
 # ---------------------------------------------------------------------------
 
@@ -194,6 +298,8 @@ def test_docs_references_screenshots():
     text = DOC.read_text(encoding="utf-8")
     for name in SCREENSHOT_NAMES:
         assert f"images/{name}" in text, f"使用说明未引用截图 {name}"
+    for name in SCREENSHOT_3D:
+        assert f"images/{name}" in text, f"使用说明未引用 3D 截图 {name}"
     for keyword in ["对战", "场地", "策略实验室", "锦标赛", "回放", "缺陷搜索", "Mock"]:
         assert keyword in text, f"使用说明缺少章节关键词: {keyword}"
 

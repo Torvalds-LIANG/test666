@@ -324,6 +324,61 @@ export function saveTournamentConfig(cfg) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 2D / 3D 视图偏好 & URL 直达参数                                       */
+/* ------------------------------------------------------------------ */
+
+const LS_VIEW_MODE = 'lite3arena.viewMode.v1';
+
+/**
+ * 读取视图模式（'2d' | '3d'）。
+ * 优先级：URL `?view3d=1/0` → hash `?3d` → localStorage → 默认 2d。
+ * 支持验收直接打开：
+ *   /?mock=1&view3d=1#match
+ *   /?view3d=1&autostart=1#match
+ *   /?view3d=1#replay
+ */
+export function readViewMode() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const v = (params.get('view3d') || '').toLowerCase();
+    if (v === '1' || v === 'true' || v === 'on' || v === '3d') return '3d';
+    if (v === '0' || v === 'false' || v === 'off' || v === '2d') return '2d';
+    const hash = location.hash || '';
+    if (/[?&]3d(?:=1)?(?:&|$)/.test(hash)) return '3d';
+    if (/[?&]2d(?:=1)?(?:&|$)/.test(hash)) return '2d';
+    const saved = localStorage.getItem(LS_VIEW_MODE);
+    if (saved === '2d' || saved === '3d') return saved;
+  } catch (err) {
+    console.warn('[lite3-arena] 读取 2D/3D 偏好失败', err);
+  }
+  return '2d';
+}
+
+export function saveViewMode(mode) {
+  try {
+    localStorage.setItem(LS_VIEW_MODE, mode === '3d' ? '3d' : '2d');
+  } catch (err) {
+    console.warn('[lite3-arena] 保存 2D/3D 偏好失败', err);
+  }
+}
+
+/** 真实后端 + `?autostart=1`：无会话时自动创建并开始一场对局（headless 截图用）。 */
+export function wantsAutostart() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const v = (params.get('autostart') || '').toLowerCase();
+    return v === '1' || v === 'true' || v === 'on';
+  } catch (err) {
+    return false;
+  }
+}
+
+/** 当前会话/快照是否携带 MuJoCo 关节数据（3D 徽标用）。 */
+export function dogsHaveJoints(dogs) {
+  return Array.isArray(dogs) && dogs.some((d) => d && Array.isArray(d.jointPos) && d.jointPos.length === 12);
+}
+
+/* ------------------------------------------------------------------ */
 /* 创建会话 body（严格符合 DESIGN §10.3）                               */
 /* ------------------------------------------------------------------ */
 

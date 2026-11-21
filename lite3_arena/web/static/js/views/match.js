@@ -8,9 +8,11 @@ import {
 import {
   state, buildSessionBody, sessionDisplayInfo, saveLabConfig,
   strategyById, arenaById, backendInfo,
+  readViewMode, saveViewMode, wantsAutostart, dogsHaveJoints,
 } from '../state.js';
 import { api, openStream } from '../api.js';
 import { ArenaRenderer } from '../renderer.js';
+import { Renderer3D } from '../renderer3d.js';
 import { signedClearance } from '../geometry.js';
 import {
   strategyOptions, arenaOptions, dogMetricsTable, roundsTable, resultHeadline, emptyState,
@@ -34,6 +36,8 @@ const LAYER_OPTIONS = [
   ['events', '事件标记'],
   ['spawns', '出生点'],
 ];
+
+const LAYER_2D_ONLY = new Set(['grid', 'danger', 'believed', 'capsules', 'spawns']);
 
 const LAYER_DEFAULTS = {
   grid: true,
@@ -79,6 +83,11 @@ export class MatchView {
     this.pressed = new Set();
     this.inputTimer = null;
     this.lastInput = { vx: 0, vy: 0, wz: 0 };
+    this.viewMode = '2d';
+    this.renderer3d = null;
+    this._init3dPromise = null;
+    this._3dError = '';
+    this._autoStartTried = false;
     this._onKeyDown = (ev) => this.handleKey(ev, true);
     this._onKeyUp = (ev) => this.handleKey(ev, false);
   }
@@ -132,18 +141,31 @@ export class MatchView {
             </div>
             <div class="canvas-wrap" id="match-canvas-wrap">
               <canvas id="match-canvas"></canvas>
+              <canvas id="match-canvas-3d" class="canvas-3d hidden" aria-label="3D 视角"></canvas>
+              <div class="r3d-overlay hidden" id="match-3d-overlay"></div>
+              <div class="r3d-toolbar hidden" id="match-3d-toolbar">
+                <div class="segmented" id="match-3d-camera">
+                  <button class="seg-btn active" data-cam="overview" title="全景视角">全景</button>
+                  <button class="seg-btn" data-cam="top" title="俯视视角">俯视</button>
+                  <button class="seg-btn" data-cam="followA" title="跟随 A 队">跟随 A</button>
+                  <button class="seg-btn" data-cam="followB" title="跟随 B 队">跟随 B</button>
+                </div>
+                <span class="r3d-chip hw" id="match-3d-stats"><span class="r3d-dot"></span><span id="match-3d-stats-text">3D</span></span>
+              </div>
+              <div class="r3d-loading hidden" id="match-3d-loading"><span class="spinner"></span>正在加载官方 Lite3 3D 模型…</div>
+              <div class="r3d-error hidden" id="match-3d-error"></div>
               <div class="canvas-overlay canvas-tl">
                 <div class="canvas-info" id="m-canvas-info">
                   <span class="canvas-chip" id="m-canvas-arena">—</span>
                   <span class="canvas-chip subtle" id="m-canvas-round">R1</span>
                 </div>
               </div>
-              <div class="canvas-overlay canvas-tr">
+              <div class="canvas-overlay canvas-tr" id="m-layer-panel">
                 <div class="layer-panel">
                   <div class="layer-title">${icon('layers', 12)} 图层</div>
                   <div class="layer-grid">
                     ${LAYER_OPTIONS.map(
-                      ([key, label]) => `<label class="chk"><input type="checkbox" data-layer="${key}" ${key === 'believed' ? 'checked' : ''}>${label}</label>`
+                      ([key, label]) => `<label class="chk ${LAYER_2D_ONLY.has(key) ? 'layer-2d-only' : ''}"><input type="checkbox" data-layer="${key}" ${key === 'believed' ? 'checked' : ''}>${label}</label>`
                     ).join('')}
                   </div>
                 </div>
@@ -180,6 +202,10 @@ export class MatchView {
                 </select>
                 <span class="control-hint" id="m-human-hint"></span>
                 <span class="grow"></span>
+                <div class="segmented view-mode-toggle" id="m-viewmode" title="切换 2D 俯视 / 3D 视角">
+                  <button class="seg-btn" data-viewmode="2d">2D 俯视</button>
+                  <button class="seg-btn" data-viewmode="3d">3D 视角</button>
+                </div>
                 <button class="btn btn-sm btn-ghost" id="m-fullscreen" title="全屏画布">全屏</button>
               </div>
             </div>
@@ -216,6 +242,15 @@ export class MatchView {
     this.els = {
       root,
       canvas: $('#match-canvas', root),
+      canvas3d: $('#match-canvas-3d', root),
+      overlay3d: $('#match-3d-overlay', root),
+      toolbar3d: $('#match-3d-toolbar', root),
+      cameraBar: $('#match-3d-camera', root),
+      stats3d: $('#match-3d-stats', root),
+      stats3dText: $('#match-3d-stats-text', root),
+      loading3d: $('#match-3d-loading', root),
+      error3d: $('#match-3d-error', root),
+      layerPanel: $('#m-layer-panel', root),
       empty: $('#match-empty', root),
       status: $('#m-status', root),
       round: $('#m-round', root),
@@ -262,11 +297,19 @@ export class MatchView {
       input.addEventListener('change', () => {
         this.layers[input.dataset.layer] = input.checked;
         this.renderer.setOptions(this.layers);
+        this.renderer3d?.setLayerOptions?.({
+          fov: this.layers.fov,
+          trails: this.layers.trails,
+          events: this.layers.events,
+        });
         this.render();
       });
     });
 
     this.wire(root);
+    this.viewMode = readViewMode();
+    this.wire3dControls(root);
+    this.syncViewModeButtons();
     this.updateControls();
     this.renderEmptyOrSession();
 
@@ -286,7 +329,15 @@ export class MatchView {
         if (!this.active || this.sessionId) return;
         this.createSession({ autoStart: true, silent: true });
       }, 250);
+    } else if (!this.sessionId && state.mode === 'real' && wantsAutostart() && !this._autoStartTried) {
+      // 真实后端 + ?autostart=1：headless 截图/分享链接用，只自动创建一次
+      this._autoStartTried = true;
+      setTimeout(() => {
+        if (!this.active || this.sessionId) return;
+        this.createSession({ autoStart: true, silent: true });
+      }, 400);
     }
+    this.applyViewMode(this.viewMode, { persist: false, silent: true });
   }
 
 
@@ -371,6 +422,7 @@ export class MatchView {
     this.startLoop();
     this.startInputTimer();
     if (this.els.canvas) this.renderer?.resize();
+    if (this.viewMode === '3d') this.ensure3d();
   }
 
   deactivate() {
@@ -379,6 +431,7 @@ export class MatchView {
     window.removeEventListener('keyup', this._onKeyUp);
     this.stopLoop();
     this.stopInputTimer();
+    this.dispose3d();
   }
 
   startLoop() {
@@ -551,6 +604,7 @@ export class MatchView {
           }))
         );
       }
+      this._sync3dSession();
       this.updateTeamLabels(this.displayInfo);
       this.els.empty?.classList.add('hidden');
       this.renderMetricsPlaceholder();
@@ -592,6 +646,7 @@ export class MatchView {
             this.renderer.setArena(data.config.arena);
             this.renderer.setAgents((this.displayInfo.agents || []).map((a) => ({ fovDeg: a.fovDeg, rangeM: a.rangeM })));
           }
+          this._sync3dSession();
         }
       },
       onSnapshot: (snap) => this.onSnapshot(snap),
@@ -686,6 +741,11 @@ export class MatchView {
     this.updateHud();
     this.updateMetrics();
     this.updateControls();
+    if (this.viewMode === '3d' && this.renderer3d && this.renderer3d.ready) {
+      this.renderer3d.update(snap);
+      this.renderer3d.setAnimating(snap.status === 'running' || snap.status === 'round_end');
+      this.update3dStats();
+    }
   }
 
   /* ================================================================== */
@@ -693,7 +753,7 @@ export class MatchView {
   /* ================================================================== */
 
   render() {
-    if (!this.renderer) return;
+    if (!this.renderer || this.viewMode === '3d') return;
     const snap = this.snapshot;
     const dogs = snap?.dogs || this.lastDogs || [];
     if (snap?.dogs) this.lastDogs = snap.dogs;
@@ -879,6 +939,211 @@ export class MatchView {
       this.updateMetrics();
     }
     this.updateControls();
+  }
+
+  /* ================================================================== */
+  /* 3D 视角                                                             */
+  /* ================================================================== */
+
+  wire3dControls(root) {
+    $$('[data-viewmode]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.viewmode === '3d' ? '3d' : '2d';
+        if (mode !== this.viewMode) this.applyViewMode(mode, { persist: true });
+      });
+    });
+    $$('#match-3d-camera [data-cam]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.cam || 'overview';
+        this.renderer3d?.setCameraPreset(preset);
+        $$('#match-3d-camera [data-cam]', root).forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+  }
+
+  syncViewModeButtons() {
+    $$('[data-viewmode]', this.els.root).forEach((b) => {
+      b.classList.toggle('active', b.dataset.viewmode === this.viewMode);
+    });
+  }
+
+  applyViewMode(mode, opts = {}) {
+    const next = mode === '3d' ? '3d' : '2d';
+    this.viewMode = next;
+    if (opts.persist !== false) saveViewMode(next);
+    const els = this.els;
+    const is3d = next === '3d';
+    els.canvas?.classList.toggle('hidden', is3d);
+    els.canvas3d?.classList.toggle('hidden', !is3d);
+    els.overlay3d?.classList.toggle('hidden', !is3d);
+    els.toolbar3d?.classList.toggle('hidden', !is3d);
+    els.layerPanel?.classList.toggle('mode-3d', is3d);
+    this.syncViewModeButtons();
+    if (is3d) {
+      this.ensure3d();
+    } else {
+      this.dispose3d();
+      requestAnimationFrame(() => {
+        try {
+          this.renderer?.attach();
+          this.renderer?.resize();
+          this.render();
+        } catch (err) {
+          console.warn('[lite3-arena] 恢复 2D 渲染失败', err);
+        }
+      });
+    }
+    if (!opts.silent) {
+      toast(is3d ? '已切换到 3D 视角（左键旋转 / 滚轮缩放 / 右键平移）' : '已切换到 2D 俯视', 'info', 2200);
+    }
+  }
+
+  /** 每次初始化 3D 前换一块全新的 canvas，避免 WebGL 上下文被 forceContextLoss 后无法复用。 */
+  _refresh3dCanvas() {
+    const old = this.els.canvas3d;
+    if (!old) return old;
+    const fresh = old.cloneNode(false);
+    fresh.id = old.id;
+    fresh.className = old.className;
+    fresh.setAttribute('aria-label', old.getAttribute('aria-label') || '3D 视角');
+    old.replaceWith(fresh);
+    this.els.canvas3d = fresh;
+    return fresh;
+  }
+
+  async ensure3d() {
+    if (this.renderer3d && this.renderer3d.ready) {
+      this.renderer3d.resize();
+      this.renderer3d.renderOnce();
+      return this.renderer3d;
+    }
+    if (this._init3dPromise) return this._init3dPromise;
+    this.set3dLoading(true);
+    this.show3dError('');
+    this._init3dPromise = (async () => {
+      if (this.els.overlay3d) this.els.overlay3d.innerHTML = '';
+      const canvas3d = this._refresh3dCanvas();
+      const r = new Renderer3D(canvas3d, this.els.overlay3d, {
+        onError: (msg) => {
+          this._3dError = msg;
+        },
+        onFps: (fps) => {
+          this.fps = fps;
+          this.update3dStats(fps);
+          this.app.setFooter({ fps });
+        },
+      });
+      const cfg = this.sessionConfig || {};
+      const info = this.displayInfo || sessionDisplayInfo(cfg || {});
+      const agents = (info.agents || []).map((a, i) => ({
+        name: a.name || (i === 0 ? 'A 队' : 'B 队'),
+        fovDeg: a.fovDeg,
+        rangeM: a.rangeM,
+      }));
+      const arena =
+        (cfg && cfg.arena) ||
+        (state.lab && arenaById(state.lab.arenaId)) ||
+        (state.meta && state.meta.arenas && state.meta.arenas[0]) ||
+        null;
+      r.setConfig(cfg);
+      r.setArena(arena, agents);
+      const res = await r.init();
+      this.set3dLoading(false);
+      if (!res.ok) {
+        const msg = res.error || '3D 初始化失败';
+        this._3dError = msg;
+        this.show3dError(msg);
+        toast(`3D 视角不可用：${msg}`, 'warn', 5200);
+        this.applyViewMode('2d', { persist: false, silent: true });
+        return null;
+      }
+      this.renderer3d = r;
+      const layers = this.layers || LAYER_DEFAULTS;
+      r.setLayerOptions({ fov: layers.fov, trails: layers.trails, events: layers.events });
+      if (this.snapshot) {
+        r.update(this.snapshot);
+        r.setAnimating(this.snapshot.status === 'running' || this.snapshot.status === 'round_end');
+      }
+      r.renderOnce();
+      this.update3dStats();
+      return r;
+    })();
+    try {
+      return await this._init3dPromise;
+    } finally {
+      this._init3dPromise = null;
+    }
+  }
+
+  _sync3dSession() {
+    if (this.viewMode !== '3d') return;
+    if (!this.renderer3d) {
+      this.ensure3d();
+      return;
+    }
+    const cfg = this.sessionConfig || {};
+    const info = this.displayInfo || sessionDisplayInfo(cfg || {});
+    const agents = (info.agents || []).map((a, i) => ({
+      name: a.name || (i === 0 ? 'A 队' : 'B 队'),
+      fovDeg: a.fovDeg,
+      rangeM: a.rangeM,
+    }));
+    this.renderer3d.setConfig(cfg);
+    if (cfg.arena) this.renderer3d.setArena(cfg.arena, agents);
+    if (this.snapshot) this.renderer3d.update(this.snapshot);
+    this.update3dStats();
+  }
+
+  dispose3d() {
+    if (this.renderer3d) {
+      try {
+        this.renderer3d.dispose();
+      } catch (err) {
+        console.warn('[lite3-arena] 释放 3D 资源失败', err);
+      }
+      this.renderer3d = null;
+    }
+    // 彻底清空覆盖层（狗名标签/操作提示），避免多次切换后 DOM 残留
+    if (this.els.overlay3d) this.els.overlay3d.innerHTML = '';
+    this.set3dLoading(false);
+    this.show3dError('');
+  }
+
+  set3dLoading(show) {
+    this.els.loading3d?.classList.toggle('hidden', !show);
+  }
+
+  show3dError(message) {
+    const el = this.els.error3d;
+    if (!el) return;
+    if (message) {
+      el.textContent = message;
+      el.classList.remove('hidden');
+    } else {
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+  }
+
+  update3dStats(fpsOverride) {
+    const els = this.els;
+    if (!els.stats3dText) return;
+    const r = this.renderer3d;
+    if (!r) {
+      els.stats3dText.textContent = '3D';
+      return;
+    }
+    const st = r.getStats ? r.getStats() : { quality: 'high', fps: 0, backend: '运动学演示' };
+    const qualityText = st.quality === 'low' ? '软件渲染' : '硬件加速';
+    const joints = dogsHaveJoints(this.snapshot && this.snapshot.dogs);
+    const backend = joints ? 'MuJoCo 物理关节' : (st.backend || '运动学演示');
+    const fps = fpsOverride || st.fps || 0;
+    const tris = st.triangles ? ` · ${(st.triangles / 1000).toFixed(0)}k 三角形/帧` : '';
+    els.stats3dText.textContent = `3D · ${qualityText} · ${backend} · ${fps} FPS${tris}`;
+    els.stats3d?.classList.toggle('hw', st.quality !== 'low');
+    els.stats3d?.classList.toggle('sw', st.quality === 'low');
+    els.stats3d?.classList.toggle('mujoco', backend.startsWith('MuJoCo'));
+    els.stats3d?.classList.toggle('planar', !backend.startsWith('MuJoCo'));
   }
 
   updateControls() {

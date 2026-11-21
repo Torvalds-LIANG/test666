@@ -1,6 +1,6 @@
 {
   "schema_version": "lite3arena.mujoco_calibration.v1",
-  "created_at": "2026-11-21T01:24:55+08:00",
+  "created_at": "2026-11-21T14:36:42+08:00",
   "engine": "mujoco",
   "mujoco_version": "4.0.1",
   "python": "3.12.10",
@@ -333,5 +333,5 @@
     "转向侧向漂移来自 HipX 外摆行程有限 + 转向时离心；标定文件给出 lateral_drift / position_drift 供策略侧参考。",
     "actuation_latency_s / command_deadband 沿用平面 profile 缺省值，MuJoCo 后端内部另有一阶指令限速（见 backend.py）。"
   ],
-  "elapsed_s": 6.59
+  "elapsed_s": 5.67
 }
