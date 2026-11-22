@@ -110,6 +110,9 @@ class TournamentConfig:
     strategies: tuple[StrategySpec, ...]
     arena_ids: tuple[str, ...] = ()          # 空 = 默认场地池轮换
     seeds_per_pair: int = 10
+    #: 场地配对方式："rotate"（每场在场地池中轮换，总场次不乘场地数）/
+    #: "per_arena"（每对每个种子在每个场地各打一场，总场次 = 对局数×种子×场地数）
+    arena_mode: str = "rotate"
     rules: RulesConfig | str = "official_corrected"
     sensors: tuple[SensorProfile | str, ...] = ("realistic",)
     spawn: SpawnConfig | str = "symmetric"
@@ -149,6 +152,10 @@ class TournamentConfig:
         if self.sensor_rotation not in ("per_strategy", "per_match"):
             raise ValueError(
                 f"sensor_rotation 非法: {self.sensor_rotation!r}（可选 per_strategy / per_match）"
+            )
+        if self.arena_mode not in ("rotate", "per_arena"):
+            raise ValueError(
+                f"arena_mode 非法: {self.arena_mode!r}（可选 rotate / per_arena）"
             )
         if self.seeds_per_pair < 1:
             raise ValueError("seeds_per_pair 必须 >= 1")
@@ -300,6 +307,7 @@ def tournament_config_from_dict(d: Mapping[str, Any]) -> TournamentConfig:
     return TournamentConfig(
         strategies=strategies,
         arena_ids=tuple(arena_ids),
+        arena_mode=str(data.get("arena_mode", "rotate") or "rotate"),
         seeds_per_pair=int(seeds),
         rules=_coerce_rules_value(data.get("rules", "official_corrected")),
         sensors=sensors,
@@ -874,6 +882,7 @@ def _resolved_config_payload(
         "spawn": spawn.to_dict(),
         "robot": robot.to_dict(),
         "backend": cfg.backend,
+        "arena_mode": cfg.arena_mode,
         "engine_factory": cfg.engine_factory,
         "max_workers": cfg.max_workers,
         "save_replays": cfg.save_replays,
@@ -947,6 +956,7 @@ def _build_tournament_tasks(
     robot: RobotProfile,
     tournament_id: str,
     replay_dir: Path | None,
+    index_offset: int = 0,
 ) -> list[dict[str, Any]]:
     strategies = cfg.strategies
     n = len(strategies)
@@ -963,7 +973,7 @@ def _build_tournament_tasks(
         sensors = (SensorProfile(),)
     for pair_index, (i, j) in enumerate(pairs):
         for k in range(cfg.seeds_per_pair):
-            match_index = pair_index * cfg.seeds_per_pair + k
+            match_index = index_offset + pair_index * cfg.seeds_per_pair + k
             seed = derive_match_seed(cfg.seed_base, i, j, k)
             swapped = k % 2 == 1
             a_index, b_index = (j, i) if swapped else (i, j)
@@ -1546,19 +1556,69 @@ def run_tournament(
     spawn = resolve_spawn_config(cfg.spawn)
     robot = resolve_robot_profile(cfg.robot)
 
-    tasks = _build_tournament_tasks(
-        cfg,
-        keys=keys,
-        names=names,
-        arenas=arenas,
-        sensors=sensors,
-        rules=rules,
-        spawn=spawn,
-        robot=robot,
-        tournament_id=tournament_id,
-        replay_dir=replay_dir,
-    )
-    total_matches = len(tasks)
+    plugin_dir = cfg.plugin_dir or str(PLUGINS_DIR / "strategies")
+    init_payload = {
+        "engine_factory": cfg.engine_factory,
+        "plugin_dir": plugin_dir,
+        "preload_modules": list(cfg.preload_modules),
+    }
+    pairs_count = len(keys) * (len(keys) - 1) // 2
+    if cfg.arena_mode == "per_arena" and len(arenas) > 1:
+        # 每对×每种子×每场地各一场；按场地分块构建/执行，内存占用与"单个场地"同级。
+        chunk_matches = pairs_count * cfg.seeds_per_pair
+        total_matches = chunk_matches * len(arenas)
+        per_arena_results: list[dict[str, Any]] = []
+        done_base = 0
+        cancelled = False
+        for arena_index, arena in enumerate(arenas):
+            chunk = _build_tournament_tasks(
+                cfg, keys=keys, names=names, arenas=[arena], sensors=sensors,
+                rules=rules, spawn=spawn, robot=robot,
+                tournament_id=tournament_id, replay_dir=replay_dir,
+                index_offset=arena_index * chunk_matches,
+            )
+            chunk_progress = None
+            if progress is not None:
+                chunk_progress = (
+                    lambda d, _t, _base=done_base: _safe_progress(progress, _base + d, total_matches)
+                )
+            chunk_results, chunk_cancelled = _execute_tasks(
+                chunk, max_workers=cfg.max_workers, progress=chunk_progress,
+                is_cancelled=is_cancelled,
+                init_payload=init_payload,
+                inline=inline,
+            )
+            per_arena_results.extend(
+                m for m in chunk_results if m.get("status") in ("ok", "error")
+            )
+            done_base += chunk_matches
+            if chunk_cancelled:
+                cancelled = True
+                break
+        tasks = []
+        matches = sorted(per_arena_results, key=lambda m: int(m.get("index", 0)))
+    else:
+        tasks = _build_tournament_tasks(
+            cfg,
+            keys=keys,
+            names=names,
+            arenas=arenas,
+            sensors=sensors,
+            rules=rules,
+            spawn=spawn,
+            robot=robot,
+            tournament_id=tournament_id,
+            replay_dir=replay_dir,
+        )
+        total_matches = len(tasks)
+        matches, cancelled = _execute_tasks(
+            tasks,
+            max_workers=cfg.max_workers,
+            progress=progress,
+            is_cancelled=is_cancelled,
+            init_payload=init_payload,
+            inline=inline,
+        )
     config_payload = _resolved_config_payload(
         cfg, tournament_id, keys, names, arenas, sensors, rules, spawn, total_matches,
         robot=robot,
@@ -1570,20 +1630,6 @@ def run_tournament(
     except OSError:  # pragma: no cover - 磁盘错误不应中断对局
         logger.warning("写 config.json 失败", exc_info=True)
 
-    plugin_dir = cfg.plugin_dir or str(PLUGINS_DIR / "strategies")
-    init_payload = {
-        "engine_factory": cfg.engine_factory,
-        "plugin_dir": plugin_dir,
-        "preload_modules": list(cfg.preload_modules),
-    }
-    matches, cancelled = _execute_tasks(
-        tasks,
-        max_workers=cfg.max_workers,
-        progress=progress,
-        is_cancelled=is_cancelled,
-        init_payload=init_payload,
-        inline=inline,
-    )
     elapsed_s = time.perf_counter() - started
     result = _build_result(
         cfg,

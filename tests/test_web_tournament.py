@@ -397,6 +397,7 @@ def test_tournament_bad_bodies(env):
         {"strategies": ["a", "b"], "seeds_per_pair": 0},
         {"strategies": ["a", "b"], "seeds_per_pair": "x"},
         {"strategies": ["a", "b"], "arena_ids": "square_3m"},
+        {"strategies": ["a", "b"], "arena_mode": "bad-mode"},
         {"strategies": ["a", "b"], "max_workers": 999},
         {"strategies": [1, 2]},
     ]

@@ -11,7 +11,9 @@ python -m lite3_arena tournament --config data/scenarios/quick_tournament.yaml -
 | `quick_tournament.yaml` | 3 策略 × 4 种子 × 2 场地，快速冒烟/看趋势 |
 | `full_tournament.yaml` | 全部内置策略两两对战（耗时较长，建议裁剪策略列表） |
 | `sensor_robustness.yaml` | 同一批策略在 ideal/realistic/harsh 感知下的鲁棒性对比 |
-| `tournament_template.yaml` | 带全部字段注释的模板，复制后改（含 `robot: lite3_factory` 原厂步态档案） |
+| `tournament_template.yaml` | 带全部字段注释的模板，复制后改（含 `robot: lite3_factory` 原厂步态档案、`arena_mode`、自定义规则示例） |
+| `game2_14x300x10.yaml` | **大规模实验**：14 策略 × 10 场地 × 每对每场地 300 局 = 273,000 场（⚠️ 数小时/数百 MB） |
+| `game2_14x300_one_arena.yaml` | **推荐的批量做法**：14 策略 × 1 场地 × 300 局 = 27,300 场；复制 10 次换场地 |
 
 ## 自定义实验建议
 

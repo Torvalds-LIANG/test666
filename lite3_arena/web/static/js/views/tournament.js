@@ -77,23 +77,30 @@ export class TournamentView {
             <div class="panel-head"><h3>${icon('target', 13)} 实验参数</h3></div>
             <div class="panel-body form-stack">
               <div class="form-grid two">
-                <label class="field"><span>每对种子数</span><input class="input mono" id="t-seeds" type="number" min="1" max="100" value="${esc(setups.seedsPerPair)}"></label>
-                <label class="field"><span>并行度</span><input class="input mono" id="t-workers" type="number" min="0" max="32" value="${esc(setups.maxWorkers)}" title="0 = 自动（CPU 核数-1）"></label>
+                <label class="field"><span>每对种子数</span><input class="input mono" id="t-seeds" type="number" min="1" max="1000" value="${esc(setups.seedsPerPair)}" title="每对策略的独立种子数（1~1000）"></label>
+                <label class="field"><span>并行度</span><input class="input mono" id="t-workers" type="number" min="0" max="64" value="${esc(setups.maxWorkers)}" title="0 = 自动（CPU 核数-1）"></label>
                 <label class="field"><span>感知难度</span><select class="input" id="t-sensor">${sensorOptions(sensors, setups.sensor)}</select></label>
                 <label class="field"><span>规则预设</span><select class="input" id="t-rules">${ruleOptions(rulesList, setups.rules)}</select></label>
+                <label class="field"><span>回合数（覆盖）</span><input class="input mono" id="t-rules-rounds" type="number" min="1" max="20" value="${esc(this.ruleFieldValue('rounds'))}" title="覆盖规则预设的回合数"></label>
+                <label class="field"><span>单回合时长 s（超时）</span><input class="input mono" id="t-rules-seconds" type="number" min="1" max="600" step="1" value="${esc(this.ruleFieldValue('round_seconds'))}" title="覆盖规则预设的单回合时长（秒）"></label>
                 <label class="field"><span>种子基数</span><input class="input mono" id="t-seedbase" type="number" value="${esc(setups.seedBase)}"></label>
                 <label class="field field-inline"><span>保存回放</span><label class="switch"><input type="checkbox" id="t-save-replays" ${setups.saveReplays ? 'checked' : ''}><span class="switch-track"></span></label></label>
               </div>
+              <div class="field field-inline" style="gap:10px">
+                <span>每个场地分别打</span>
+                <label class="switch"><input type="checkbox" id="t-arena-mode" ${setups.arenaMode === 'per_arena' ? 'checked' : ''}><span class="switch-track"></span></label>
+              </div>
+              <div class="muted small" style="margin:-3px 0 1px;line-height:1.45">勾选后：总场次 = 策略对 × 每对种子 × 场地数（每对在每个场地各种子数场）；不勾选：场地轮换，总场次不变。</div>
               <div class="field"><span>场地池（不选则用默认场地池）</span>
                 <div class="chip-list" id="t-arenas">
                   ${arenas.map((a) => `<label class="chip ${setups.arenaIds.includes(a.id) ? 'active' : ''}"><input type="checkbox" value="${esc(a.id)}" ${setups.arenaIds.includes(a.id) ? 'checked' : ''}>${esc(a.name)}</label>`).join('')}
                 </div>
               </div>
+              <p class="muted small" id="t-estimate">对局总数 = 策略对数量 × 每对种子数。Mock 模式会立即生成演示结果。</p>
               <div class="btn-row">
                 <button class="btn btn-primary" id="t-start">${icon('play', 13)} 开始锦标赛</button>
                 <button class="btn btn-ghost" id="t-cancel" disabled>取消</button>
               </div>
-              <p class="muted small">对局总数 = 策略对数量 × 每对种子数。Mock 模式会立即生成演示结果。</p>
             </div>
           </section>
         </aside>
@@ -115,6 +122,8 @@ export class TournamentView {
 
     this.renderPicker(strategies);
     this.bind(root);
+    this.syncRuleFields(root);
+    this.refreshEstimate(root);
     this.renderProgress();
     if (this.task?.result) this.renderResults();
     else if (this.task) this.renderProgress();
@@ -140,8 +149,9 @@ export class TournamentView {
     $('#t-start', root)?.addEventListener('click', () => this.startTournament({}));
     $('#t-cancel', root)?.addEventListener('click', () => this.cancelTournament());
     $('#t-seeds', root)?.addEventListener('change', (ev) => {
-      state.tournament.seedsPerPair = Math.max(1, Math.min(100, Number(ev.target.value) || 1));
+      state.tournament.seedsPerPair = Math.max(1, Math.min(1000, Number(ev.target.value) || 1));
       saveTournamentConfig(state.tournament);
+      this.refreshEstimate(root);
     });
     $('#t-workers', root)?.addEventListener('change', (ev) => {
       state.tournament.maxWorkers = Math.max(0, Number(ev.target.value) || 0);
@@ -153,7 +163,28 @@ export class TournamentView {
     });
     $('#t-rules', root)?.addEventListener('change', (ev) => {
       state.tournament.rules = ev.target.value;
+      state.tournament.rulesRounds = null;
+      state.tournament.rulesRoundSeconds = null;
       saveTournamentConfig(state.tournament);
+      this.syncRuleFields(root);
+      this.refreshEstimate(root);
+    });
+    $('#t-rules-rounds', root)?.addEventListener('change', (ev) => {
+      state.tournament.rulesRounds = Math.max(1, Math.min(20, Math.round(Number(ev.target.value) || 1)));
+      ev.target.value = state.tournament.rulesRounds;
+      saveTournamentConfig(state.tournament);
+      this.refreshEstimate(root);
+    });
+    $('#t-rules-seconds', root)?.addEventListener('change', (ev) => {
+      state.tournament.rulesRoundSeconds = Math.max(1, Math.min(600, Number(ev.target.value) || 1));
+      ev.target.value = state.tournament.rulesRoundSeconds;
+      saveTournamentConfig(state.tournament);
+      this.refreshEstimate(root);
+    });
+    $('#t-arena-mode', root)?.addEventListener('change', (ev) => {
+      state.tournament.arenaMode = ev.target.checked ? 'per_arena' : 'rotate';
+      saveTournamentConfig(state.tournament);
+      this.refreshEstimate(root);
     });
     $('#t-seedbase', root)?.addEventListener('change', (ev) => {
       state.tournament.seedBase = Number(ev.target.value) || 0;
@@ -170,6 +201,7 @@ export class TournamentView {
         chip.classList.toggle('active', chip.querySelector('input')?.checked);
       });
       saveTournamentConfig(state.tournament);
+      this.refreshEstimate(root);
     });
   }
 
@@ -223,6 +255,7 @@ export class TournamentView {
         state.tournament.strategyIds = Array.from(ids);
         saveTournamentConfig(state.tournament);
         this.renderPicker(strategies);
+        this.refreshEstimate();
         if (this.els.count) this.els.count.textContent = `${state.tournament.strategyIds.length} 个`;
       });
     });
@@ -256,7 +289,7 @@ export class TournamentView {
         return { id, params, display_name: s.name };
       })
       .filter(Boolean);
-    const rules = resolvePresetObject('rules', setup.rules);
+    const rules = this.rulesWithOverrides();
     const spawn = resolvePresetObject('spawns', null);
     const body = {
       strategies,
@@ -269,9 +302,76 @@ export class TournamentView {
       save_replays: Boolean(setup.saveReplays),
       seed_base: Number(setup.seedBase) || 1000,
     };
+    body.arena_mode = setup.arenaMode === 'per_arena' ? 'per_arena' : 'rotate';
     if (isMock() && demoFast) body.demoFast = true;
     void meta;
     return body;
+  }
+
+  rulesPresetData() {
+    const list = presetList('rules');
+    const found = list.find((p) => p && (p.id === state.tournament.rules)) || list[0] || null;
+    return presetProfile(found) || { rounds: 3, round_seconds: 45, inter_round_seconds: 1 };
+  }
+
+  ruleFieldValue(kind) {
+    const preset = this.rulesPresetData();
+    if (kind === 'rounds') {
+      return state.tournament.rulesRounds ?? preset.rounds ?? 3;
+    }
+    return state.tournament.rulesRoundSeconds ?? preset.round_seconds ?? 45;
+  }
+
+  syncRuleFields(root) {
+    const roundsEl = $('#t-rules-rounds', root);
+    const secondsEl = $('#t-rules-seconds', root);
+    if (roundsEl) roundsEl.value = this.ruleFieldValue('rounds');
+    if (secondsEl) secondsEl.value = this.ruleFieldValue('round_seconds');
+  }
+
+  rulesWithOverrides() {
+    const preset = this.rulesPresetData();
+    const rules = (preset && typeof preset === 'object') ? { ...preset } : {
+      contact_mode: 'fault', boundary_mode: 'body', timeout_outcome: 'draw',
+    };
+    const rounds = Math.max(1, Math.min(20, Math.round(Number(this.ruleFieldValue('rounds')) || 1)));
+    const seconds = Math.max(1, Math.min(600, Number(this.ruleFieldValue('round_seconds')) || 1));
+    rules.rounds = rounds;
+    rules.round_seconds = seconds;
+    const inter = Number(rules.inter_round_seconds) || 0;
+    rules.max_match_seconds = Math.max(
+      Number(rules.max_match_seconds) || 0,
+      rounds * (seconds + inter) + 10,
+    );
+    return rules;
+  }
+
+  refreshEstimate(root = this.els.root) {
+    const el = $('#t-estimate', root);
+    if (!el) return;
+    const setup = state.tournament;
+    const n = (setup.strategyIds || []).length;
+    const pairs = n >= 2 ? (n * (n - 1)) / 2 : 0;
+    const seeds = Number(setup.seedsPerPair) || 1;
+    const allArenas = (state.meta?.arenas || []).length || 0;
+    const arenaCount = setup.arenaMode === 'per_arena'
+      ? ((setup.arenaIds && setup.arenaIds.length) || allArenas || 1)
+      : 1;
+    const total = Math.round(pairs * seeds * arenaCount);
+    const parts = [`策略对 ${pairs}`, `每对种子 ${seeds}`];
+    if (setup.arenaMode === 'per_arena') parts.push(`场地 ${arenaCount}`);
+    const rounds = Number(this.ruleFieldValue('rounds')) || 1;
+    const seconds = Number(this.ruleFieldValue('round_seconds')) || 1;
+    const base = `预计 ${total} 场对局（${parts.join(' × ')}；规则 ${rounds} 回合×${seconds}s）`;
+    let tail = '';
+    if (total > 50000) {
+      tail = '。⚠️ 场次很大：正式规则下通常要数小时，建议先减少种子或分场地/分种子批次运行（结果可分批导出）。';
+    } else if (setup.arenaMode === 'per_arena') {
+      tail = '。每对在每个选中场地各打「每对种子数」场。';
+    } else {
+      tail = '。场地池按场次轮换，不增加总场次。';
+    }
+    el.textContent = base + tail;
   }
 
   async startTournament({ demoFast = false, silent = false } = {}) {

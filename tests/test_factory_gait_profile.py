@@ -116,3 +116,15 @@ def test_cli_match_supports_plugin_strategy(tmp_path) -> None:
     )
     assert proc.returncode == 0, (proc.stdout or "") + (proc.stderr or "")
     assert (out / "match_result.json").is_file()
+
+
+def test_cli_match_round_seconds_override() -> None:
+    """CLI `match --round-seconds` 应覆盖规则预设的单回合时长（超时时间）。"""
+    args = cli.build_parser().parse_args([
+        "match", "--a", "hold_center", "--b", "keep_distance",
+        "--rounds", "2", "--round-seconds", "7",
+    ])
+    cfg = cli.build_match_config(args)
+    assert cfg.rules.rounds == 2
+    assert cfg.rules.round_seconds == pytest.approx(7.0)
+    assert cfg.rules.max_match_seconds >= 2 * 7.0

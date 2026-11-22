@@ -15,10 +15,11 @@ from lite3_arena.core.rules import (
     timeout_decision,
     winner_for,
 )
-from lite3_arena.core.types import DogState, RulesConfig
+from lite3_arena.core.types import ArenaSpec, DogState, RulesConfig
 from test_core_support import fast_rules
 
-ARENA = arenas.get_arena("square_4m")
+ARENA = ArenaSpec(id="test_square_4m", name="规则测试方场 4×4",
+                  polygon=((-2.0, -2.0), (2.0, -2.0), (2.0, 2.0), (-2.0, 2.0)))
 ROBOT_A = profiles.get_robot("lite3_pro")
 ROBOT_B = profiles.get_robot("lite3_pro")
 ROBOTS = (ROBOT_A, ROBOT_B)

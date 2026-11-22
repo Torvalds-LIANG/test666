@@ -1,0 +1,56 @@
+# Game2 备赛大规模实验模板：14 策略 × 10 预设场地 × 每对每场地 300 局
+#
+# 规模：C(14,2) × 10 × 300 = 91 × 10 × 300 = 273,000 场
+# ⚠️ 这是一次超大规模实验，planar 正式规则下通常要数小时、结果 JSON 可能数百 MB；
+#    强烈建议按场地拆成 10 次（见 game2_14x300_one_arena.yaml）或减少 seeds_per_pair。
+#
+# 策略：除真人 human 外的全部策略（13 个内置 + 1 个插件示例 example_shadow = 14 个）。
+# 如果不想让示例插件参赛，删掉 example_shadow 两行即可（变 13 个）。
+strategies:
+  - {id: hold_center, display_name: 守中待机}
+  - {id: keep_distance, display_name: 保持距离}
+  - {id: orbit, display_name: 环绕压迫}
+  - {id: bulldoze, display_name: 蛮力推撞}
+  - {id: feint_bait, display_name: 假动作诱骗}
+  - {id: herd_edge, display_name: 赶边压制}
+  - {id: edge_guard, display_name: 边线守位}
+  - {id: mirror, display_name: 镜像跟随}
+  - {id: fsm_bait, display_name: 状态机诱骗}
+  - {id: panic_evader, display_name: 过度反应}
+  - {id: pid_chaser, display_name: PID追踪}
+  - {id: random_walk, display_name: 随机游走}
+  - {id: tail_chase, display_name: 绕后偷袭}
+  - {id: example_shadow, display_name: 影子示例}
+
+# 全部 10 个预设场地（面积统一≈Φ5 m 圆）
+arena_ids:
+  - square_3m
+  - square_4m
+  - rect_5x3
+  - circle_4m
+  - octagon_5m
+  - lshape
+  - hourglass
+  - dumbbell
+  - star6
+  - polygon6_irregular
+
+arena_mode: per_arena        # 每对×每种子×每场地各打一场（总场次×场地数）
+seeds_per_pair: 300          # 每对在每个场地的种子数
+sensors: [realistic]         # 真实感知；想看鲁棒性可改为 [harsh]
+rules: official_corrected    # 正式规则 3 回合×45 s
+# 改超时时间的写法（取消注释使用）：
+# rules:
+#   rounds: 3
+#   round_seconds: 30          # 单回合时长（秒），即超时判定时间
+#   contact_mode: fault
+#   boundary_mode: body
+#   timeout_outcome: draw
+#   max_match_seconds: 240     # 自定义长回合时需同步放大
+
+spawn: symmetric
+seed_base: 1000              # 10 个场地用同一个基数，便于配对比较
+max_workers: 0               # 0=自动；本机可设 12~16（注意 CPU 核数）
+save_replays: false          # 273k 场不要开回放
+backend: planar              # 备赛/排名用 planar（MuJoCo 仅 3D 演示）
+robot: lite3_factory         # 原厂步态档案

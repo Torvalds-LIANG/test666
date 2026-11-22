@@ -171,9 +171,17 @@ def build_match_config(args: argparse.Namespace) -> Any:
         rules = profiles.get_rules(args.rules)
     except (KeyError, ValueError) as exc:
         raise CliError(f"规则配置无效 {args.rules!r}: {exc}")
-    if args.rounds is not None:
+    if args.rounds is not None or getattr(args, "round_seconds", None) is not None:
         rules = profiles.get_rules(rules)  # 复制一份，避免污染预设
-        rules.rounds = max(1, int(args.rounds))
+        if args.rounds is not None:
+            rules.rounds = max(1, int(args.rounds))
+        if getattr(args, "round_seconds", None) is not None:
+            rules.round_seconds = max(1.0, float(args.round_seconds))
+        # 单回合变长后，总时长上限也要相应放宽，否则会在跑到 max_match_seconds 时提前结束
+        rules.max_match_seconds = max(
+            float(rules.max_match_seconds or 0.0),
+            rules.rounds * (rules.round_seconds + float(rules.inter_round_seconds or 0.0)) + 10.0,
+        )
     try:
         spawn = profiles.get_spawn(args.spawn)
     except (KeyError, ValueError) as exc:
@@ -313,7 +321,8 @@ def cmd_bugfind(args: argparse.Namespace) -> int:
     out_dir = Path(args.out) if args.out else _default_out_dir("bugfind")
     out_dir.mkdir(parents=True, exist_ok=True)
     cfg = BugFindConfig(victim=victim, opponents=tuple(opponents), seeds=int(args.seeds),
-                        max_workers=int(args.workers), out_dir=str(out_dir))
+                        max_workers=int(args.workers), out_dir=str(out_dir),
+                        robot=getattr(args, "robot", "lite3_factory") or "lite3_factory")
     progress = _progress_writer(args.progress_file)
     report = find_bugs(cfg, progress=progress)
     result_path = _write_json(out_dir / "bug_report.json", report.to_dict())
@@ -602,6 +611,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--spawn", default="symmetric", help="出生点预设")
     sp.add_argument("--seed", type=int, default=0)
     sp.add_argument("--rounds", type=int, default=None, help="覆盖回合数")
+    sp.add_argument("--round-seconds", type=float, default=None,
+                    help="覆盖单回合时长（秒，即超时判定时间）")
     sp.add_argument("--backend", default="planar", choices=["planar", "mujoco"])
     sp.add_argument("--out", default="", help="输出目录（默认 results/matches/<时间戳>）")
     sp.add_argument("--gif", default="", help="导出 GIF 路径")
@@ -626,6 +637,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--opponents", default="", help="对手策略 id 列表（逗号分隔）")
     sp.add_argument("--seeds", type=int, default=20)
     sp.add_argument("--workers", type=int, default=0)
+    sp.add_argument("--robot", default="lite3_factory", help="机器人能力档案（默认原厂步态）")
     sp.add_argument("--out", default="")
     sp.add_argument("--progress-file", default="")
     sp.set_defaults(func=cmd_bugfind)

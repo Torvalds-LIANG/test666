@@ -383,3 +383,41 @@ def test_tournament_auto_out_dir(tmp_path: Path, monkeypatch):
     assert out.is_dir()
     assert out.parent == tmp_path
     assert result.tournament_id.startswith("tournament_")
+
+
+def test_per_arena_mode_runs_every_pair_on_every_arena(tmp_path):
+    """arena_mode=per_arena：每对×每种子×每场地各一场，进度总数一致。"""
+    from lite3_arena.analysis.tournament import (
+        TournamentConfig,
+        run_tournament,
+        tournament_config_from_dict,
+    )
+    from lite3_arena.core.types import StrategySpec
+
+    cfg = tournament_config_from_dict({
+        "strategies": ["hold_center", "keep_distance"],
+        "arena_ids": ["square_3m", "circle_4m", "lshape"],
+        "arena_mode": "per_arena",
+        "seeds_per_pair": 2,
+        "rules": "quick_test",
+        "engine_factory": "mock",
+        "max_workers": 1,
+        "out_dir": str(tmp_path / "per_arena"),
+    })
+    progress = []
+    result = run_tournament(cfg, progress=lambda d, t: progress.append((d, t)), inline=True)
+    assert result.total_matches == 1 * 2 * 3
+    assert result.completed_matches == 6
+    assert {m["arena_id"] for m in result.matches} == {"square_3m", "circle_4m", "lshape"}
+    assert progress[-1] == (6, 6)
+
+
+def test_arena_mode_validation():
+    from lite3_arena.analysis.tournament import TournamentConfig
+    from lite3_arena.core.types import StrategySpec
+
+    with pytest.raises(ValueError):
+        TournamentConfig(
+            strategies=(StrategySpec("hold_center"), StrategySpec("keep_distance")),
+            arena_mode="bad-mode",
+        )

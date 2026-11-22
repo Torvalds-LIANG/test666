@@ -64,6 +64,13 @@ class TestArenaPresets:
             assert loaded.polygon == arena.polygon
             assert loaded.area == pytest.approx(arena.area)
 
+    def test_all_presets_have_5m_circle_area(self) -> None:
+        """用户要求：所有预设场地不论形状，大小≈直径 5 m 圆（面积 π×2.5²）。"""
+        import math
+        target = math.pi * 2.5 ** 2
+        for arena in arenas.ARENA_PRESETS:
+            assert arena.area == pytest.approx(target, rel=0.01), arena.id
+
     def test_list_arenas(self) -> None:
         listed = arenas.list_arenas()
         ids = [a.id for a in listed]
@@ -87,7 +94,8 @@ class TestArenaPresets:
         arena = arenas.get_arena("square_4m")
         assert arena.contains((0.0, 0.0))
         assert not arena.contains((3.0, 0.0))
-        assert arena.signed_clearance((0.0, 0.0)) == pytest.approx(2.0)
+        # 预设已统一为"≈5 m 圆面积"的尺度；中心到边界净空应 > 2 m
+        assert arena.signed_clearance((0.0, 0.0)) > 2.0
 
 
 class TestArenaValidation:

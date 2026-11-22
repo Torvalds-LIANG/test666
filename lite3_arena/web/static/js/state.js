@@ -296,8 +296,11 @@ export function loadTournamentConfig(meta) {
     params: {},
     seedsPerPair: 4,
     arenaIds: baseArenaIds,
+    arenaMode: 'rotate',
     sensor: 'realistic',
     rules: 'official_corrected',
+    rulesRounds: null,
+    rulesRoundSeconds: null,
     maxWorkers: 0,
     saveReplays: false,
     seedBase: 1000,
@@ -312,6 +315,11 @@ export function loadTournamentConfig(meta) {
       ? raw.strategyIds.filter((id) => validIds.has(id))
       : base.strategyIds,
     params: raw.params && typeof raw.params === 'object' ? raw.params : {},
+    arenaMode: raw.arenaMode === 'per_arena' ? 'per_arena' : 'rotate',
+    rulesRounds: Number.isFinite(Number(raw.rulesRounds)) && raw.rulesRounds !== null
+      ? Math.max(1, Math.min(20, Math.round(Number(raw.rulesRounds)))) : null,
+    rulesRoundSeconds: Number.isFinite(Number(raw.rulesRoundSeconds)) && raw.rulesRoundSeconds !== null
+      ? Math.max(1, Math.min(600, Number(raw.rulesRoundSeconds))) : null,
     seedsPerPair: Math.max(1, Math.min(100, Number(raw.seedsPerPair) || 4)),
     arenaIds: Array.isArray(raw.arenaIds) ? raw.arenaIds.filter((id) => arenaSet.has(id)) : base.arenaIds,
     seedBase: Number(raw.seedBase) || 1000,

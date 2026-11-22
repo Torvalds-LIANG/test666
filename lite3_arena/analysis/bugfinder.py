@@ -154,6 +154,8 @@ class BugFindConfig:
     opponent_limit: int = 3
     # ---- 引擎/扩展 ----
     backend: str = "planar"
+    #: 机器人能力档案（预设名），Game2 备赛默认原厂步态档
+    robot: str = "lite3_factory"
     engine_factory: str = ""
     plugin_dir: str = ""
     preload_modules: tuple[str, ...] = ()
@@ -957,6 +959,17 @@ def write_bug_report(report: BugReport, out_dir: str | Path | None = None) -> Pa
 # ===========================================================================
 # 对外入口
 # ===========================================================================
+def _resolve_robot_profile(name: str):
+    try:
+        from lite3_arena.core import profiles
+
+        return profiles.get_robot(str(name))
+    except Exception:  # pragma: no cover - CORE 未就绪/未知档案时兜底
+        from lite3_arena.core.types import RobotProfile
+
+        return RobotProfile()
+
+
 def _build_tasks(
     cfg: BugFindConfig,
     combos: Sequence[_Scenario],
@@ -967,6 +980,7 @@ def _build_tasks(
     opponent_key_fn: Callable[[StrategySpec], str],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     victim = cfg.victim
+    robot = _resolve_robot_profile(cfg.robot)
     tasks: list[dict[str, Any]] = []
     metas: list[dict[str, Any]] = []
     spinner = {
@@ -986,8 +1000,9 @@ def _build_tasks(
             match_config = MatchConfig(
                 arena=combo.arena,
                 agents=(
-                    AgentConfig(strategy=victim, sensor=combo.sensor, display_name=victim_key),
-                    AgentConfig(strategy=combo.opponent, sensor=combo.sensor,
+                    AgentConfig(strategy=victim, sensor=combo.sensor, robot=robot,
+                                display_name=victim_key),
+                    AgentConfig(strategy=combo.opponent, sensor=combo.sensor, robot=robot,
                                 display_name=opponent_key),
                 ),
                 rules=combo.rules,

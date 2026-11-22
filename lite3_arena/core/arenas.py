@@ -95,82 +95,121 @@ def _make_arena(arena_id: str, name: str, polygon: Iterable[Sequence[float]],
     )
 
 
-def _build_presets() -> tuple[ArenaSpec, ...]:
-    """构造 10 个预设场地（尺度 3~5 m，含凸/凹/星形/不规则）。"""
-    presets: list[ArenaSpec] = [
+#: 预设场地统一目标面积：直径 5 m 圆的面积（π×2.5²）
+_TARGET_AREA = math.pi * 2.5 ** 2
+#: L 形缺角边长（使外接 5×5 方的面积≈_TARGET_AREA）
+_L_NOTCH = 5.0 - math.sqrt(25.0 - _TARGET_AREA)
+
+
+def _fit_area(poly, target=_TARGET_AREA):
+    """按面积等比缩放多边形（绕原点），让所有预设场地的"大小"≈直径 5 m 圆。"""
+    pts = [(float(p[0]), float(p[1])) for p in poly]
+    area = abs(geometry.polygon_area(pts))
+    if area <= 1e-12:
+        raise ValueError(f"场地面积过小，无法缩放: {pts}")
+    factor = math.sqrt(float(target) / area)
+    return [(x * factor, y * factor) for x, y in pts]
+
+
+def _hourglass_polygon(corridor_width, center_half_height):
+    """沙漏形：上下两片 5 m 宽区域 + 中间窄通道（面积由调用方再归一化）。"""
+    w = float(corridor_width)
+    c = float(center_half_height)
+    h = (_TARGET_AREA - 2.0 * w * c) / 10.0 + c
+    return [
+        (-2.5, -h), (2.5, -h), (2.5, -c), (w / 2.0, -c),
+        (w / 2.0, c), (2.5, c), (2.5, h), (-2.5, h),
+        (-2.5, c), (-w / 2.0, c), (-w / 2.0, -c), (-2.5, -c),
+    ]
+
+
+def _star_polygon(outer_r, inner_r, points):
+    """正 n 角星（外/内半径交替）；面积由调用方归一化。"""
+    out = []
+    for i in range(points * 2):
+        r = outer_r if i % 2 == 0 else inner_r
+        a = math.pi / 2.0 + i * math.pi / points
+        out.append((r * math.cos(a), r * math.sin(a)))
+    return out
+
+
+def _build_presets():
+    """构造 10 个预设场地：面积统一≈直径 5 m 圆的面积（π×2.5²≈19.63 m²）。
+
+    这样"不管什么形状，场地大小一致"，便于把"形状差异"和"场地面积差异"分开比较：
+    面积相等时，策略在边界附近的平均距离/机动需求相当；不同形状只改变几何结构。
+    """
+    presets = [
         _make_arena(
-            "square_3m", "正方形 3 m",
-            _rect(3.0, 3.0),
-            "最小标准场地（3 m×3 m），节奏快、容易出界，适合短局与冒烟测试。",
-            ("convex", "size_3m"),
+            "square_3m", "正方形（≈5 m 圆）",
+            _fit_area(_rect(1.0, 1.0)),
+            "正方形（4.43 m×4.43 m，面积≈19.63 m²）：四角均匀，基础对抗场地。",
+            ("convex", "size_5m", "regular"),
         ),
         _make_arena(
-            "square_4m", "正方形 4 m",
-            _rect(4.0, 4.0),
-            "4 m×4 m 正方形，攻防空间均衡，默认比赛场地之一。",
-            ("convex", "size_4m"),
+            "square_4m", "正六边形（≈5 m 圆）",
+            _fit_area(_regular_polygon(6, 1.0)),
+            "正六边形（外接直径≈5.5 m，面积≈19.63 m²）：六个方向到边界的对抗相似，"
+            "没有正方形那样明显的四角；历史 id 保留为 square_4m。",
+            ("convex", "size_5m", "regular"),
         ),
         _make_arena(
-            "rect_5x3", "长方形 5×3 m",
-            _rect(5.0, 3.0),
-            "5 m×3 m 横向长条：侧向压迫与绕后空间大，适合测试横向机动。",
-            ("convex", "rect"),
+            "rect_5x3", "长方形（≈5 m 圆）",
+            _fit_area(_rect(5.0, 3.0)),
+            "长方形（5.72 m×3.43 m，面积≈19.63 m²）：横向空间大，适合侧向压迫与绕后。",
+            ("convex", "size_5m", "rect"),
         ),
         _make_arena(
-            "circle_4m", "圆形 4 m",
-            _regular_polygon(32, 2.0),
-            "半径 2 m 的圆形场地（32 边形近似）：任意方向到边界距离均匀，无角落优势。",
-            ("convex", "round"),
+            "circle_4m", "圆形（直径 5 m）",
+            _fit_area(_regular_polygon(32, 1.0)),
+            "圆形（32 边近似，直径≈5.02 m，面积≈19.63 m²）：任意方向到边界距离均匀，无角落优势。",
+            ("convex", "size_5m", "round"),
         ),
         _make_arena(
-            "octagon_5m", "八边形 5 m",
-            _regular_polygon(8, 2.5, rotation=math.pi / 8.0),
-            "外接圆半径 2.5 m 的正八边形：兼顾圆形均匀性与多边形切角博弈。",
-            ("convex", "size_5m"),
+            "octagon_5m", "八边形（≈5 m 圆）",
+            _fit_area(_regular_polygon(8, 1.0, rotation=math.pi / 8.0)),
+            "正八边形（外接直径≈4.87 m，面积≈19.63 m²）：兼顾圆形均匀性与多边形切角博弈。",
+            ("convex", "size_5m", "regular"),
         ),
         _make_arena(
-            "lshape", "L 形（凹）",
-            [(0.0, 0.0), (3.0, 0.0), (3.0, 1.2), (1.2, 1.2), (1.2, 3.0), (0.0, 3.0)],
-            "L 形凹场地：直角走廊形成'死胡同'，可利用凹角把对手逼入死角。",
-            ("irregular", "concave"),
+            "lshape", "L 形（≈5 m 圆）",
+            _fit_area([
+                (-2.5, -2.5), (2.5, -2.5), (2.5, -2.5 + _L_NOTCH),
+                (-2.5 + _L_NOTCH, -2.5 + _L_NOTCH), (-2.5 + _L_NOTCH, 2.5), (-2.5, 2.5),
+            ]),
+            "L 形凹场地（外接 5×5 m，面积≈19.63 m²）：直角走廊形成'死胡同'，可把对手逼入死角。",
+            ("irregular", "size_5m", "concave"),
         ),
         _make_arena(
-            "hourglass", "沙漏（凹）",
-            [
-                (-2.5, -1.5), (2.5, -1.5), (2.5, -0.5), (0.5, -0.5),
-                (0.5, 0.5), (2.5, 0.5), (2.5, 1.5), (-2.5, 1.5),
-                (-2.5, 0.5), (-0.5, 0.5), (-0.5, -0.5), (-2.5, -0.5),
-            ],
-            "沙漏形：中间 1 m 宽通道连接上下两个空间，卡口处碰撞风险极高。",
-            ("irregular", "concave", "corridor"),
+            "hourglass", "沙漏（≈5 m 圆）",
+            _fit_area(_hourglass_polygon(1.5, 1.0)),
+            "沙漏形（外接 5.0×5.3 m，面积≈19.63 m²）：中间 1.5 m 宽通道连接上下空间，卡口碰撞风险高。",
+            ("irregular", "size_5m", "concave", "corridor"),
         ),
         _make_arena(
-            "dumbbell", "哑铃（凹）",
-            [
-                (-2.5, -1.5), (-1.3, -1.5), (-1.3, -0.4), (1.3, -0.4),
-                (1.3, -1.5), (2.5, -1.5), (2.5, 1.5), (1.3, 1.5),
-                (1.3, 0.4), (-1.3, 0.4), (-1.3, 1.5), (-2.5, 1.5),
-            ],
-            "哑铃形：左右两个 1.2 m 宽'房间'由窄走廊连接，适合测试分段控制与封路。",
-            ("irregular", "concave", "corridor"),
+            "dumbbell", "哑铃（≈5 m 圆）",
+            _fit_area([
+                (-2.6, -2.4), (-0.7, -2.4), (-0.7, -0.7), (0.7, -0.7),
+                (0.7, -2.4), (2.6, -2.4), (2.6, 2.4), (0.7, 2.4),
+                (0.7, 0.7), (-0.7, 0.7), (-0.7, 2.4), (-2.6, 2.4),
+            ]),
+            "哑铃形（外接 5.1×4.7 m，面积≈19.63 m²）：左右两个房间由 1.38 m 宽走廊连接，"
+            "适合测试分段控制与封路。",
+            ("irregular", "size_5m", "concave", "corridor"),
         ),
         _make_arena(
-            "star6", "六角星（凹）",
-            [
-                (2.5 * math.cos(math.pi / 6.0 * i + math.pi / 2.0),
-                 2.5 * math.sin(math.pi / 6.0 * i + math.pi / 2.0))
-                if i % 2 == 0 else
-                (1.1 * math.cos(math.pi / 6.0 * i + math.pi / 2.0),
-                 1.1 * math.sin(math.pi / 6.0 * i + math.pi / 2.0))
-                for i in range(12)
-            ],
-            "六角星：6 个尖角与外凹谷，任何贴边行为都可能被'借力'推出，极不规则。",
-            ("irregular", "star", "concave"),
+            "star6", "六角星（≈5 m 圆）",
+            _fit_area(_star_polygon(2.8, 2.2, 6)),
+            "六角星（外接≈5.8 m，面积≈19.63 m²）：6 个尖角与外凹谷，贴边容易被'借力'推出。",
+            ("irregular", "size_5m", "star", "concave"),
         ),
         _make_arena(
-            "polygon6_irregular", "不规则六边形",
-            [(-2.2, -1.2), (0.3, -1.8), (2.4, -0.6), (1.8, 1.4), (-0.6, 1.9), (-2.4, 0.5)],
-            "不规则六边形：边长与角度都不均匀，模拟真实'画出来'的比赛场地。",
+            "polygon6_irregular", "不规则六边形（≈5 m 圆）",
+            _fit_area([
+                (-2.2, -1.2), (0.3, -1.8), (2.4, -0.6),
+                (1.8, 1.4), (-0.6, 1.9), (-2.4, 0.5),
+            ]),
+            "不规则六边形（外接≈6.0 m，面积≈19.63 m²）：边长与角度都不均匀，模拟真实'画出来'的比赛场地。",
             ("irregular", "size_5m"),
         ),
     ]

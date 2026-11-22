@@ -171,6 +171,15 @@ def phase_env() -> None:
            f"model={model3d.stat().st_size if model3d.exists() else 0}B, "
            f"torso={torso.stat().st_size if torso.exists() else 0}B, "
            f"three={three.stat().st_size if three.exists() else 0}B")
+    code, out = run([str(PY), "-c",
+        "import math\n"
+        "from lite3_arena.core import arenas\n"
+        "t = math.pi * 2.5 ** 2\n"
+        "assert len(arenas.ARENA_PRESETS) >= 10\n"
+        "bad = [a.id for a in arenas.ARENA_PRESETS if abs(a.area - t) / t > 0.01]\n"
+        "assert not bad, bad\n"
+        "print('all presets area = %.2f m2' % t)"], timeout=120)
+    record("预设场地面积统一≈Φ5m 圆", code == 0, out.strip().splitlines()[-1] if out.strip() else "失败")
     import shutil as _shutil
     if _shutil.which("node"):
         code, out = run(["node", "scripts/check_web3d.mjs"], timeout=180)

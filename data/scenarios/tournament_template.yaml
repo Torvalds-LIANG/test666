@@ -34,7 +34,14 @@ strategies:
 arena_ids: [square_3m, square_4m, circle_4m, octagon_5m, lshape, hourglass]
 seeds_per_pair: 5
 sensors: [ideal, realistic, harsh]
-rules: official_corrected
+rules: official_corrected       # 预设名；也可改 3 回合×30 s 超时：
+# rules:
+#   rounds: 3
+#   round_seconds: 30
+#   contact_mode: fault
+#   boundary_mode: body
+#   timeout_outcome: draw
+#   max_match_seconds: 240
 spawn: symmetric
 # 机器人能力档案：Game2 备赛默认原厂步态（SDK 速度指令上限 + 保守响应）
 # 可选：lite3_factory（推荐）/ lite3_sdk（更保守限幅）/ lite3_pro / lite3_fast（实验）

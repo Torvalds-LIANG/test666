@@ -1,0 +1,32 @@
+# Game2 备赛单场地实验模板：14 策略 × 1 个场地 × 每对 300 局
+#
+# 推荐做法：每个预设场地下一次，改 arena_ids 为不同场地（square_3m/circle_4m/lshape/...），
+# 跑 10 次即可得到"每个策略在每个场地分别与其他策略各 300 局"。
+# 单次规模：91 对 × 300 = 27,300 场；比一次 273,000 场更稳、结果文件更小、可中断重跑。
+strategies:
+  - {id: hold_center, display_name: 守中待机}
+  - {id: keep_distance, display_name: 保持距离}
+  - {id: orbit, display_name: 环绕压迫}
+  - {id: bulldoze, display_name: 蛮力推撞}
+  - {id: feint_bait, display_name: 假动作诱骗}
+  - {id: herd_edge, display_name: 赶边压制}
+  - {id: edge_guard, display_name: 边线守位}
+  - {id: mirror, display_name: 镜像跟随}
+  - {id: fsm_bait, display_name: 状态机诱骗}
+  - {id: panic_evader, display_name: 过度反应}
+  - {id: pid_chaser, display_name: PID追踪}
+  - {id: random_walk, display_name: 随机游走}
+  - {id: tail_chase, display_name: 绕后偷袭}
+  - {id: example_shadow, display_name: 影子示例}
+
+arena_ids: [square_3m]       # ← 每次只放一个场地；复制本文件跑完 10 个场地
+arena_mode: per_arena        # 单场地时等价于普通模式（这里保留以统一模板）
+seeds_per_pair: 300
+sensors: [realistic]
+rules: official_corrected
+spawn: symmetric
+seed_base: 1000
+max_workers: 0
+save_replays: false
+backend: planar
+robot: lite3_factory

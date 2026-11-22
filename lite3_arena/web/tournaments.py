@@ -265,6 +265,11 @@ def _normalize_tournament_body(body: Any) -> dict[str, Any]:
         raise TaskError(400, "bad_request", "request.seeds_per_pair 需在 [1, 1000]")
     config["seeds_per_pair"] = seeds_i
 
+    arena_mode = str(config.get("arena_mode", "rotate") or "rotate")
+    if arena_mode not in ("rotate", "per_arena"):
+        raise TaskError(400, "bad_request", "request.arena_mode 需为 rotate 或 per_arena")
+    config["arena_mode"] = arena_mode
+
     if "arena_ids" in config and config["arena_ids"] is not None:
         ids = config["arena_ids"]
         if not isinstance(ids, list) or any(not isinstance(x, str) for x in ids):
