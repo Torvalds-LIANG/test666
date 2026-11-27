@@ -597,6 +597,13 @@ class BuiltinStrategy(Strategy):
         self._arena: ArenaSpec | None = None
         self._t: float = 0.0
         self._dt: float = 0.02
+        # 契约要求 act() 在 reset() 之前调用也必须安全：先用默认上下文初始化一次
+        # 内部状态。子类的 _reset_state 通常只清空计数器；若它依赖 ctx，则留给
+        # reset(ctx) 时再初始化。
+        try:
+            self._reset_state(None)  # type: ignore[arg-type]
+        except (AttributeError, TypeError):
+            pass
 
     # ---- 生命周期 ----
     def reset(self, ctx: MatchContext) -> None:
