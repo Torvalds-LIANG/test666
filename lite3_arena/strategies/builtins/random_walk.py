@@ -26,9 +26,9 @@ class RandomWalk(BuiltinStrategy):
     """
 
     id = "random_walk"
-    name = "随机游走"
+    name = "陪练25"
     description = "随机方向 + 随机姿态的弱基线；可关闭边界自保用于规则/裁判测试。"
-    tags = ("baseline", "random", "weak")
+    tags = ("baseline", "random", "weak", "builtin")
     _SALT = 0x2A2D_0303
 
     params_schema = (

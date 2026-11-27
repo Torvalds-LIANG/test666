@@ -31,9 +31,9 @@ class PidChaser(BuiltinStrategy):
     """
 
     id = "pid_chaser"
-    name = "PID追踪"
+    name = "陪练14"
     description = "双通道 PID 控制朝向与距离追踪对手；稳健、无计谋的经典对照基线。"
-    tags = ("baseline", "control", "chaser")
+    tags = ("baseline", "control", "chaser", "builtin")
     _SALT = 0x91D0_C4A5
 
     params_schema = (

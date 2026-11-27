@@ -35,9 +35,9 @@ class HerdEdge(BuiltinStrategy):
     """
 
     id = "herd_edge"
-    name = "驱赶出界"
+    name = "陪练5"
     description = "从中心一侧逼近，把对手向最近的边界外侧挤压（不接触的站位压迫）。"
-    tags = ("positional", "herding", "control")
+    tags = ("positional", "herding", "control", "builtin")
     _SALT = 0x4E3D_ED6E
 
     params_schema = (

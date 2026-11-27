@@ -37,9 +37,9 @@ class Bulldoze(BuiltinStrategy):
     """
 
     id = "bulldoze"
-    name = "直线压迫"
+    name = "陪练1"
     description = "朝对手直线推进的脉冲冲刺压迫；高风险易碰撞，可调冲刺/停顿节奏。"
-    tags = ("aggressive", "charge", "risky")
+    tags = ("aggressive", "charge", "risky", "builtin")
     _SALT = 0xB011_D0BE
 
     params_schema = (

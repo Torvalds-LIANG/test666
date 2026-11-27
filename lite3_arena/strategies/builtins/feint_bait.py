@@ -36,9 +36,9 @@ class FeintBait(BuiltinStrategy):
     """
 
     id = "feint_bait"
-    name = "佯攻诱骗"
+    name = "陪练3"
     description = "假突进后急退/侧闪，诱导对手过度反应或追出边界；节奏可参数化。"
-    tags = ("bait", "trick", "aggressive")
+    tags = ("bait", "trick", "aggressive", "builtin")
     _SALT = 0xFE17_BA17
 
     _APPROACH = 0

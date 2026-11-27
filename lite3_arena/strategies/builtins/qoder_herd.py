@@ -43,7 +43,7 @@ class QoderHerd(BuiltinStrategy):
     """强化驱赶：中心侧压迫 + 角陷阱 + 速度领跑 + 自适应收尾。"""
 
     id = "qoder_herd"
-    name = "Qoder·强化驱赶"
+    name = "陪练20"
     description = "从中心侧把对手压向边界/死角，速度领跑封逃跑路线，强防撞防出界。"
     tags = ("plugin", "qoder", "herding", "aggressive")
     _SALT = 0x0DDE_4E3D

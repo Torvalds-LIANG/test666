@@ -22,9 +22,9 @@ class KimiGuard(BuiltinStrategy):
     """用向场内的切向移动反驱赶，安全时从中心侧持续施压。"""
 
     id = "kimi_guard"
-    name = "Kimi·切内守卫"
+    name = "陪练9"
     description = "被压向边界时切内逃脱，不被直线驱赶；安全时中心侧反压并保持防撞间距。"
-    tags = ("plugin", "defensive", "counter", "herding")
+    tags = ("plugin", "defensive", "counter", "herding", "kimi")
     _SALT = 0x71A1_6A4D
 
     params_schema = (
@@ -273,9 +273,9 @@ class KimiAdaptCounter(KimiGuard):
     """针对自适应快速压迫的追逐出界诱导变体，其余行为与切内守卫一致。"""
 
     id = "kimi_adapt_counter"
-    name = "Kimi·快压反制"
+    name = "陪练8"
     description = "针对 qoder_adapt 公开的高速压迫，闪避时诱导追击者接近边界。"
-    tags = ("plugin", "defensive", "counter", "adaptive")
+    tags = ("plugin", "defensive", "counter", "adaptive", "kimi")
     _SALT = KimiGuard._SALT
     params_schema = tuple(
         ParamSpec(
@@ -293,9 +293,9 @@ class KimiPincer(KimiAdaptCounter):
     """在对手贴近边区时提前占住其切向通道，而非跟在身后等它回中。"""
 
     id = "kimi_pincer"
-    name = "Kimi·截线攻守"
+    name = "陪练10"
     description = "保留切内守卫的边界与防撞保护，安全时用速度估计提前封堵对手的沿边逃逸路线。"
-    tags = ("plugin", "defensive", "counter", "herding", "adaptive")
+    tags = ("plugin", "defensive", "counter", "herding", "adaptive", "kimi")
     _SALT = KimiGuard._SALT
     params_schema = KimiAdaptCounter.params_schema + (
         ParamSpec("cutoff_lead", "切向卡位提前量(m)", "float", 0.72, 0.20, 1.20, 0.04),

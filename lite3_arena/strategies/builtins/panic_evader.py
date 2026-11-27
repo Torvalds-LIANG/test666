@@ -30,9 +30,9 @@ class PanicEvader(BuiltinStrategy):
     """
 
     id = "panic_evader"
-    name = "过度反应"
+    name = "陪练13"
     description = "对手一靠近就剧烈转身逃跑，边界意识很弱：故意留 bug 的靶子策略。"
-    tags = ("bug_demo", "reactive", "weak")
+    tags = ("bug_demo", "reactive", "weak", "builtin")
     _SALT = 0x1A21C000
 
     params_schema = (

@@ -34,7 +34,7 @@ class QoderAdaptSafe(BuiltinStrategy):
     """自适应驱赶 SAFE：保守 dash 门控 + 强边界回中，宁可平不要输。"""
 
     id = "qoder_adapt_safe"
-    name = "Qoder·自适应驱赶SAFE"
+    name = "陪练19"
     description = "自适应驱赶的保守变体：更严 dash 门控与更强边界回中，多 seed_base 上压低负场/自出界，接受更多平局。"
     tags = ("plugin", "qoder", "herding", "adaptive", "safe")
     _SALT = 0x0DDE_5AFE

@@ -37,9 +37,9 @@ class EdgeGuard(BuiltinStrategy):
     """
 
     id = "edge_guard"
-    name = "边界安全"
+    name = "陪练2"
     description = "始终与边界保持安全距离，遇压迫沿边界切向移动，抓机会从中心侧防守反击。"
-    tags = ("defensive", "boundary", "counter")
+    tags = ("defensive", "boundary", "counter", "builtin")
     _SALT = 0xED6E_6A4D
 
     params_schema = (

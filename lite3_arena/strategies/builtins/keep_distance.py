@@ -31,9 +31,9 @@ class KeepDistance(BuiltinStrategy):
     """
 
     id = "keep_distance"
-    name = "控距游走"
+    name = "陪练7"
     description = "侧移绕圈维持与对手的理想距离，不主动碰撞，用走位消耗对手。"
-    tags = ("defensive", "kiting", "position")
+    tags = ("defensive", "kiting", "position", "builtin")
     _SALT = 0x4B44_15CE
 
     params_schema = (

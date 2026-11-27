@@ -40,7 +40,7 @@ class QoderHerd3(BuiltinStrategy):
     """定向驱赶：承诺推进轴稳定压迫 + 角目标 + 贴边收尾。"""
 
     id = "qoder_herd3"
-    name = "Qoder·定向驱赶"
+    name = "陪练22"
     description = "承诺一个推进轴朝最近角稳定压迫数秒，避免方向乱跳纠缠，贴边后切最近边界收尾。"
     tags = ("plugin", "qoder", "herding", "aggressive")
     _SALT = 0x0DDE_3C03

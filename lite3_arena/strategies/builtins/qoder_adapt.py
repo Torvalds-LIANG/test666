@@ -37,7 +37,7 @@ class QoderAdapt(BuiltinStrategy):
     """自适应驱赶：S115 默认 + orbit 微压 / feint-dash 快压惩罚。"""
 
     id = "qoder_adapt"
-    name = "Qoder·自适应驱赶"
+    name = "陪练15"
     description = "耐心驱赶为安全基线，识别绕圈对手启用微前压、识别假动作冲撞启用快压惩罚，按行为自适应。"
     tags = ("plugin", "qoder", "herding", "adaptive")
     _SALT = 0x0DDE_AD47

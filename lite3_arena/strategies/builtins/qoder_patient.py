@@ -31,7 +31,7 @@ class QoderPatient(BuiltinStrategy):
     """耐心驱赶：慢速中心侧压迫 + 到位微squeeze，强自保零负。"""
 
     id = "qoder_patient"
-    name = "Qoder·耐心驱赶"
+    name = "陪练24"
     description = "慢速中心侧站位压迫，到位后微前压把对手挤向边界；紧防撞+高自保净空，零负零自出界。"
     tags = ("plugin", "qoder", "herding", "patient")
     _SALT = 0x0DDE_9A57

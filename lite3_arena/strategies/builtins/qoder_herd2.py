@@ -41,7 +41,7 @@ class QoderHerd2(BuiltinStrategy):
     """自适应驱赶：中央耐心卡位(大间距防纠缠) + 贴边紧逼收尾 + 角陷阱。"""
 
     id = "qoder_herd2"
-    name = "Qoder·自适应驱赶V2"
+    name = "陪练21"
     description = "对手居中时大间距耐心卡位防碰撞，贴边时收紧提速持久压迫，角陷阱逼死角。"
     tags = ("plugin", "qoder", "herding", "aggressive")
     _SALT = 0x0DDE_2A6E

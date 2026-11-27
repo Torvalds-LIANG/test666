@@ -43,9 +43,9 @@ class FsmBait(BuiltinStrategy):
     """
 
     id = "fsm_bait"
-    name = "状态机诱骗"
+    name = "陪练4"
     description = "巡视→贴近→佯攻→撤退→切边五状态机；阈值与各状态持续时间均可调。"
-    tags = ("bait", "fsm", "aggressive")
+    tags = ("bait", "fsm", "aggressive", "builtin")
     _SALT = 0xF5A_0BA17
 
     #: 状态常量（也用于 debug 输出）

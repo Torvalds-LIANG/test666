@@ -33,7 +33,7 @@ class QoderAdaptBalanced(BuiltinStrategy):
     """自适应驱赶 BALANCED：press0.52 + SM65 + 硬 dash 门控，多基平均胜率最优。"""
 
     id = "qoder_adapt_balanced"
-    name = "Qoder·自适应驱赶BALANCED"
+    name = "陪练16"
     description = "自适应驱赶的均衡变体：略慢压迫0.52+保守dash门控，多 seed_base 平均胜率最高且碰撞/自出界更低。"
     tags = ("plugin", "qoder", "herding", "adaptive", "balanced")
     # 与 adapt_safe 同 RNG salt：本变体仅 press_speed 默认不同(0.52)，

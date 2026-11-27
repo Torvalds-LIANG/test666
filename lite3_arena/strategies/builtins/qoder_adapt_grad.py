@@ -72,7 +72,7 @@ class QoderAdaptGrad(BuiltinStrategy):
     """自适应驱赶 GRAD：凹角净空梯度逃逸，专治 lshape self_out（balanced 唯一失分源）。"""
 
     id = "qoder_adapt_grad"
-    name = "Qoder·自适应驱赶GRAD"
+    name = "陪练17"
     description = "balanced基础上把边界兜底改为净空梯度逃逸：凹角对角逃出陷阱，平边行为不变，目标清零lshape自出界。"
     tags = ("plugin", "qoder", "herding", "adaptive", "balanced", "grad")
     _SALT = 0x0DDE_5AFE

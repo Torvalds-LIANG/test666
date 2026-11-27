@@ -40,7 +40,7 @@ class QoderAdaptHyst(BuiltinStrategy):
     """自适应驱赶 HYST：边界滞回恢复，凹角果断退到安全净空再压，专治 lshape 振荡自出。"""
 
     id = "qoder_adapt_hyst"
-    name = "Qoder·自适应驱赶HYST"
+    name = "陪练18"
     description = "balanced基础上边界兜底加滞回:触发后果断沿净空梯度退到margin+buffer(深入主体)再恢复压迫,打破凹角压-退振荡,目标清零lshape自出。"
     tags = ("plugin", "qoder", "herding", "adaptive", "balanced", "hysteresis")
     _SALT = 0x0DDE_5AFE

@@ -34,9 +34,9 @@ class Mirror(BuiltinStrategy):
     """
 
     id = "mirror"
-    name = "镜像跟随"
+    name = "陪练11"
     description = "复制或镜像对手的运动（对称/跟随/反向），测试对手是否被跟刺激怒。"
-    tags = ("tool", "follow", "experimental")
+    tags = ("tool", "follow", "experimental", "builtin")
     _SALT = 0x3141_5926
 
     params_schema = (

@@ -30,9 +30,9 @@ class Orbit(BuiltinStrategy):
     """
 
     id = "orbit"
-    name = "环绕压迫"
+    name = "陪练12"
     description = "以对手为圆心绕圈（半径/方向可调），对手贴边或末段落后时切内圈施压。"
-    tags = ("control", "circling", "position")
+    tags = ("control", "circling", "position", "builtin")
     _SALT = 0x0B17_0B17
 
     params_schema = (

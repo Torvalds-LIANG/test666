@@ -33,9 +33,9 @@ class HoldCenter(BuiltinStrategy):
     """
 
     id = "hold_center"
-    name = "中心守位"
+    name = "陪练6"
     description = "占据场地中心（内圈）面向对手；距离过近时侧向让位，边界危险时回中自保。"
-    tags = ("defensive", "position", "baseline")
+    tags = ("defensive", "position", "baseline", "builtin")
     _SALT = 0x10C0FFEE
 
     params_schema = (

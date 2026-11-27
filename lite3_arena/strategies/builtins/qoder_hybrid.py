@@ -54,7 +54,7 @@ class QoderHybrid(BuiltinStrategy):
     """驱赶+风筝混合：默认强化驱赶，被追逐时切换风筝侧闪诱其出界。"""
 
     id = "qoder_hybrid"
-    name = "Qoder·驱赶风筝混合"
+    name = "陪练23"
     description = "默认中心侧驱赶逼出界；被对手追冲时后撤风筝+贴边侧闪，借追击者惯性让其自出界。"
     tags = ("plugin", "qoder", "herding", "kite", "aggressive")
     _SALT = 0x0DDE_7B11

@@ -34,9 +34,9 @@ class TailChase(BuiltinStrategy):
     """
 
     id = "tail_chase"
-    name = "绕后偷袭"
+    name = "陪练26"
     description = "绕到对手 FOV 盲区/后方保持不被看见，伺机从背后把对手推向外侧边界。"
-    tags = ("trick", "flank", "stealth")
+    tags = ("trick", "flank", "stealth", "builtin")
     _SALT = 0x7A11_C4A5
 
     params_schema = (
