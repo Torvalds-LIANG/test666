@@ -199,9 +199,17 @@ def build_match_config(args: argparse.Namespace) -> Any:
         AgentConfig(strategy=spec_a, robot=robot, sensor=sensor_a, display_name=spec_a.id),
         AgentConfig(strategy=spec_b, robot=robot, sensor=sensor_b, display_name=spec_b.id),
     )
+    # 回合变长时，引擎的 max_sim_seconds（默认 300s）也要同步放大，
+    # 否则会在安全上限处提前结束整场（例如 5 回合 × 150 s = 750 s）。
+    sim_limit = max(
+        300.0,
+        float(rules.max_match_seconds or 0.0) + 10.0,
+        rules.rounds * (rules.round_seconds + float(rules.inter_round_seconds or 0.0)) + 10.0,
+    )
     return MatchConfig(
         arena=arena, agents=agents, rules=rules, spawn=spawn, seed=int(args.seed),
-        backend=args.backend, record=not args.no_record, label=f"{spec_a.id}_vs_{spec_b.id}",
+        backend=args.backend, record=not args.no_record,
+        max_sim_seconds=sim_limit, label=f"{spec_a.id}_vs_{spec_b.id}",
     )
 
 

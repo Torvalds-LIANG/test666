@@ -128,3 +128,16 @@ def test_cli_match_round_seconds_override() -> None:
     assert cfg.rules.rounds == 2
     assert cfg.rules.round_seconds == pytest.approx(7.0)
     assert cfg.rules.max_match_seconds >= 2 * 7.0
+
+
+def test_cli_long_rounds_expand_engine_sim_limit() -> None:
+    """5 回合 × 150 s = 750 s，必须同步放大 max_sim_seconds，不能卡在默认 300 s。"""
+    args = cli.build_parser().parse_args([
+        "match", "--a", "hold_center", "--b", "keep_distance",
+        "--rounds", "5", "--round-seconds", "150",
+    ])
+    cfg = cli.build_match_config(args)
+    assert cfg.rules.rounds == 5
+    assert cfg.rules.round_seconds == pytest.approx(150.0)
+    assert cfg.rules.max_match_seconds >= 750.0
+    assert cfg.max_sim_seconds >= 750.0

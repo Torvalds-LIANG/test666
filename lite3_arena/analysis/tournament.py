@@ -1003,6 +1003,13 @@ def _build_tournament_tasks(
                 AgentConfig(strategy=strategies[b_index], sensor=sensor_b, robot=robot,
                             display_name=keys[b_index]),
             )
+            # 引擎安全上限默认 300s；长回合（如 5×150s）必须显式放大，
+            # 否则会在 max_sim_seconds 处提前结束（见 MatchConfig 契约）。
+            sim_limit = max(
+                300.0,
+                float(rules.max_match_seconds or 0.0) + 10.0,
+                rules.rounds * (rules.round_seconds + float(rules.inter_round_seconds or 0.0)) + 10.0,
+            )
             match_config = MatchConfig(
                 arena=arena,
                 agents=agents,
@@ -1011,6 +1018,7 @@ def _build_tournament_tasks(
                 seed=seed,
                 backend=cfg.backend,
                 record=cfg.save_replays,
+                max_sim_seconds=sim_limit,
                 label=f"{keys[a_index]} vs {keys[b_index]} #{k}",
             )
             tasks.append(
