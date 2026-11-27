@@ -33,6 +33,8 @@ Game 2 更正后的规则是"各用一套算法，把对方逼出界、且不能
 - 🧊 **真 3D 视角（v1.1）**：three.js + 官方 Lite3 STL 网格 + 12 自由度真实关节骨架实时渲染；`backend=mujoco` 时显示该物理引擎里的关节/基座姿态（**注意：其内置步态是我方失败的自研方案，非原厂步态，仅用于 3D 观感，不能作为能力依据**）；平面后端用 IK 运动学步态演示；支持相机轨道/跟随、阴影、3D 场地/FOV/轨迹。另提供 MuJoCo 3D 渲染导出（`mujoco render`，示例 [docs/images/mujoco_3d_showcase.gif](docs/images/mujoco_3d_showcase.gif)）。详见 `docs/3D渲染说明.md`。
 - 🏆 **批量实验**：多策略 × 多种子 × 多场地 × 多感知难度的锦标赛；Elo 排行、胜率矩阵、结局分布、指标图表、
   自包含 HTML 报告（可离线分享）。
+- 🎯 **训练赛**：分别选择训练者与被训练者；每个被训练者与所有训练者、所有被训练者
+  （含自己）对练，训练者之间不打；自对弈只做稳定性分析、不计入得分/排名。
 - 🐞 **缺陷搜索**：针对某个策略自动搜索种子/场地/初始条件/感知难度，找出最容易被"卡 bug"的失败场景并给出回放。
 - 🎞 **回放与导出**：JSON 回放、自包含 HTML 回放、GIF 动图。
 - 🧪 **可复现**：同配置 + 同种子 → 完全一致的结果；几十个单元测试覆盖几何/动力学/感知/规则/引擎/分析/Web。
@@ -96,6 +98,9 @@ python -m lite3_arena match --a hold_center --b "feint_bait:aggression=0.8" ^
 
 # 批量锦标赛（配置见 data/scenarios/）
 python -m lite3_arena tournament --config data/scenarios/quick_tournament.yaml --out results/tournaments/demo
+
+# 训练赛：训练者/被训练者对练（自对弈不计分）
+python -m lite3_arena training --config data/scenarios/training_template.yaml --out results/trainings/demo
 
 # 缺陷搜索：找出 hold_center 最容易输的场景
 python -m lite3_arena bugfind --victim hold_center --seeds 30 --out results/bugfind/hold_center

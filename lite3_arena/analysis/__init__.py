@@ -6,6 +6,8 @@
         TournamentConfig, TournamentResult,
         run_tournament, tournament_config_from_dict,
         write_report, load_tournament_result,
+        TrainingConfig, TrainingResult, run_training, training_config_from_dict,
+        write_training_report,
         BugFindConfig, BugReport, find_bugs,
     )
 
@@ -55,6 +57,14 @@ from lite3_arena.analysis.report import (  # noqa: F401
     report_html,
     write_report,
 )
+from lite3_arena.analysis.training import (  # noqa: F401
+    SCHEMA_TRAINING,
+    TrainingConfig,
+    TrainingResult,
+    run_training,
+    training_config_from_dict,
+    write_training_report,
+)
 from lite3_arena.analysis.bugfinder import (  # noqa: F401
     BUGFIND_SCHEMA,
     BugFindConfig,
@@ -76,6 +86,13 @@ __all__ = [
     "resolve_spawn_config",
     "make_mock_engine",
     "MockMatchEngine",
+    # 训练赛
+    "TrainingConfig",
+    "TrainingResult",
+    "run_training",
+    "training_config_from_dict",
+    "write_training_report",
+    "SCHEMA_TRAINING",
     # 报告
     "write_report",
     "load_tournament_result",

@@ -944,6 +944,7 @@ export class MockBackend {
     this.userArenas = [];
     this.sessions = new Map();
     this.tournaments = new Map();
+    this.trainings = new Map();
     this.bugfinds = new Map();
     this.replayCache = new Map();
     this.replaySpecs = new Map();
@@ -1446,6 +1447,194 @@ export class MockBackend {
       elapsed_s: Math.round((matches.length * 0.42 + 1.6) * 10) / 10,
       out_dir: 'results/mock_tournament',
       matched_pairs: Object.keys(pairCount).length,
+    };
+  }
+
+  /* ---------------- 训练赛 ---------------- */
+
+  createTraining(body) {
+    const id = `mock_train_${this.rngForIds().toString(36).slice(2, 8)}`;
+    const trainerIds = (body?.trainers || []).map((s) => (typeof s === 'string' ? s : s.id));
+    const traineeIds = (body?.trainees || []).map((s) => (typeof s === 'string' ? s : s.id));
+    const seeds = Math.max(1, Number(body?.seeds_per_pair ?? body?.seeds) || 3);
+    const pairs = trainerIds.length * traineeIds.length
+      + (traineeIds.length * (traineeIds.length + 1)) / 2;
+    const total = Math.max(1, pairs) * seeds;
+    const task = {
+      id,
+      body,
+      trainerIds,
+      traineeIds,
+      seeds,
+      status: 'running',
+      done: 0,
+      total,
+      report: null,
+    };
+    if (body?.demoFast) {
+      task.done = total;
+      task.status = 'done';
+      task.report = this.computeTrainingReport(task);
+    }
+    this.trainings.set(id, task);
+    return { training_id: id };
+  }
+
+  trainingStatus(id) {
+    const task = this.trainings.get(id);
+    if (!task) throw notFound('训练赛任务不存在');
+    if (task.status === 'running') {
+      const step = Math.max(1, Math.ceil(task.total / 4));
+      task.done = Math.min(task.total, task.done + step);
+      if (task.done >= task.total) {
+        task.status = 'done';
+        task.report = this.computeTrainingReport(task);
+      }
+    }
+    return {
+      training_id: id,
+      status: task.status,
+      progress: { done: task.done, total: task.total },
+      result: task.report,
+      report_url: `/api/training/${id}/report`,
+      error: null,
+    };
+  }
+
+  cancelTraining(id) {
+    const task = this.trainings.get(id);
+    if (!task) throw notFound('训练赛任务不存在');
+    if (task.status === 'running') task.status = 'cancelled';
+    return { ok: true, status: task.status };
+  }
+
+  computeTrainingReport(task) {
+    const rng = mulberry32(hashString(`training:${task.id}:${task.trainerIds.join(',')}:${task.traineeIds.join(',')}`));
+    const nameOf = (id) => MOCK_STRATEGIES.find((s) => s.id === id)?.name || id;
+    const trainerNames = task.trainerIds.map(nameOf);
+    const traineeNames = task.traineeIds.map(nameOf);
+    const emptyStats = () => ({ matches: 0, wins: 0, draws: 0, losses: 0, errors: 0,
+      win_rate: 0, draw_rate: 0, loss_rate: 0, not_won_rate: 0, expected_score: 0 });
+    const add = (stats, result) => {
+      stats.matches += 1;
+      if (result === 'win') stats.wins += 1;
+      else if (result === 'loss') stats.losses += 1;
+      else stats.draws += 1;
+      const points = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0;
+      const total = stats.matches;
+      stats.win_rate = stats.wins / total;
+      stats.not_won_rate = (total - stats.wins) / total;
+      stats.expected_score = ((stats.wins + 0.5 * stats.draws) / total);
+      stats.draw_rate = stats.draws / total;
+      stats.loss_rate = stats.losses / total;
+      return stats;
+    };
+    const trainers = trainerNames.map((name, index) => ({
+      key: name, display_name: name, id: task.trainerIds[index],
+    }));
+    const trainees = traineeNames.map((name, index) => ({
+      key: name, display_name: name, id: task.traineeIds[index],
+    }));
+    const perTrainee = {};
+    const selfPlay = {};
+    for (const t of trainees) {
+      const scored = emptyStats();
+      const vsTrainers = emptyStats();
+      const vsTrainees = emptyStats();
+      const tCount = trainees.length - 1;
+      const scoredCount = task.trainerIds.length * task.seeds + Math.max(0, tCount) * task.seeds;
+      for (let i = 0; i < scoredCount; i += 1) {
+        const roll = rng();
+        const result = roll < 0.46 ? 'win' : roll < 0.72 ? 'draw' : 'loss';
+        add(scored, result);
+        if (task.trainerIds.length && i < task.trainerIds.length * task.seeds) add(vsTrainers, result);
+        else add(vsTrainees, result);
+      }
+      const self = {
+        matches: task.seeds,
+        a_wins: 0, b_wins: 0, draws: 0, errors: 0,
+        avg_score_a: 0, avg_score_b: 0,
+      };
+      let sa = 0;
+      let sb = 0;
+      for (let i = 0; i < task.seeds; i += 1) {
+        const roll = rng();
+        if (roll < 0.4) self.a_wins += 1;
+        else if (roll < 0.75) self.b_wins += 1;
+        else self.draws += 1;
+        sa += roll < 0.4 ? 2 : roll < 0.75 ? 1 : 0;
+        sb += roll < 0.4 ? 1 : roll < 0.75 ? 2 : 0;
+      }
+      self.avg_score_a = Math.round((sa / Math.max(1, task.seeds)) * 100) / 100;
+      self.avg_score_b = Math.round((sb / Math.max(1, task.seeds)) * 100) / 100;
+      selfPlay[t.key] = self;
+      perTrainee[t.key] = {
+        key: t.key, display_name: t.display_name, role: 'trainee',
+        matches_total: scoredCount + task.seeds,
+        scored_matches: scoredCount,
+        self_matches: task.seeds,
+        scored, vs_trainers: vsTrainers, vs_trainees: vsTrainees,
+        self_play: self,
+      };
+    }
+    const rankings = trainees
+      .map((t) => ({
+        key: t.key, display_name: t.display_name,
+        matches: perTrainee[t.key].scored_matches,
+        self_matches: perTrainee[t.key].self_matches,
+        expected_score: perTrainee[t.key].scored.expected_score,
+        win_rate: perTrainee[t.key].scored.win_rate,
+        not_won_rate: perTrainee[t.key].scored.not_won_rate,
+        wins: perTrainee[t.key].scored.wins,
+        draws: perTrainee[t.key].scored.draws,
+        losses: perTrainee[t.key].scored.losses,
+        errors: 0,
+      }))
+      .sort((a, b) => b.expected_score - a.expected_score || a.key.localeCompare(b.key))
+      .map((t, i) => ({ ...t, rank: i + 1 }));
+    const matrix = {};
+    for (const t of trainees) {
+      matrix[t.key] = {};
+      for (const opponent of [...trainers, ...trainees]) {
+        matrix[t.key][opponent.key] = {
+          opponent_key: opponent.key,
+          opponent_name: opponent.display_name,
+          kind: opponent.key === t.key ? 'self' : (trainers.some((x) => x.key === opponent.key) ? 'trainer' : 'trainee'),
+          scored: opponent.key !== t.key,
+          stats: opponent.key === t.key ? { matches: task.seeds } : emptyStats(),
+        };
+      }
+    }
+    return {
+      schema_version: 'lite3arena.training.v1',
+      config: {
+        trainers, trainees, seeds_per_pair: task.seeds,
+        trainer_count: trainers.length, trainee_count: trainees.length,
+        total_matches: task.total, scored_matches: task.total - task.seeds * trainees.length,
+        self_matches: task.seeds * trainees.length,
+      },
+      trainers, trainees,
+      matches: [],
+      per_trainee: perTrainee,
+      per_trainer: Object.fromEntries(trainers.map((t) => [t.key, {
+        key: t.key, display_name: t.display_name, role: 'trainer',
+        matches: task.seeds * trainees.length,
+        stats: { ...emptyStats(), matches: task.seeds * trainees.length },
+      }])),
+      matrix,
+      self_play: selfPlay,
+      rankings,
+      replay_ids: [],
+      total_matches: task.total,
+      completed_matches: task.total,
+      scored_matches: task.total - task.seeds * trainees.length,
+      self_matches: task.seeds * trainees.length,
+      error_matches: 0,
+      elapsed_s: Math.round(task.total * 0.12 * 10) / 10,
+      cancelled: task.status === 'cancelled',
+      out_dir: 'results/mock_training',
+      training_id: task.id,
+      generated_at: new Date().toISOString(),
     };
   }
 

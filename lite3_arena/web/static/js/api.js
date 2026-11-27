@@ -311,6 +311,29 @@ export const api = {
     return `/api/tournament/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`;
   },
 
+  async createTraining(body) {
+    if (isMock()) return mockBackend.createTraining(body);
+    return request('/api/training', { method: 'POST', body });
+  },
+
+  async trainingStatus(id) {
+    if (isMock()) return mockBackend.trainingStatus(id);
+    return request(`/api/training/${encodeURIComponent(id)}`);
+  },
+
+  async cancelTraining(id) {
+    if (isMock()) return mockBackend.cancelTraining(id);
+    return request(`/api/training/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} });
+  },
+
+  trainingReportUrl(id) {
+    return `/api/training/${encodeURIComponent(id)}/report`;
+  },
+
+  trainingExportUrl(id, format) {
+    return `/api/training/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`;
+  },
+
   async createBugfind(body) {
     if (isMock()) return mockBackend.createBugfind(body);
     return request('/api/bugfind', { method: 'POST', body });

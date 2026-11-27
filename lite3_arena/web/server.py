@@ -841,6 +841,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         if head == "tournament":
             return self._route_tournament(eff, method, segments[1:], query)
 
+        if head == "training":
+            return self._route_training(eff, method, segments[1:], query)
+
         if head == "bugfind":
             return self._route_bugfind(eff, method, segments[1:])
 
@@ -906,6 +909,30 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._require(eff, ("GET",), method)
             return self._api_task_replay(task_id, "tournament", segments[2])
         raise ApiError(404, "not_found", "未知锦标赛子路径")
+
+    def _route_training(self, eff: str, method: str, segments: list[str], query: str) -> None:
+        if not segments:
+            self._require(eff, ("POST",), method)
+            return self._api_training_create()
+        task_id = segments[0]
+        if len(segments) == 1:
+            self._require(eff, ("GET",), method)
+            return self._api_training_get(task_id)
+        if len(segments) == 2:
+            action = segments[1]
+            if action == "cancel":
+                self._require(eff, ("POST",), method)
+                return self._api_training_cancel(task_id)
+            if action == "report":
+                self._require(eff, ("GET",), method)
+                return self._api_task_report(task_id, kind="training")
+            if action == "export":
+                self._require(eff, ("GET",), method)
+                return self._api_training_export(task_id, query)
+        if len(segments) == 3 and segments[1] == "replays":
+            self._require(eff, ("GET",), method)
+            return self._api_task_replay(task_id, "training", segments[2])
+        raise ApiError(404, "not_found", "未知训练赛子路径")
 
     def _route_bugfind(self, eff: str, method: str, segments: list[str]) -> None:
         if not segments:
@@ -1500,6 +1527,47 @@ class RequestHandler(BaseHTTPRequestHandler):
             inline=False,
         )
 
+    # -- 训练赛 API -------------------------------------------------------
+
+    def _api_training_create(self) -> None:
+        body = self._read_json()
+        task = self.app.tasks.create("training", body)
+        _LOG.info("创建训练赛任务 %s", task.id)
+        return self._send_json(200, {"training_id": task.id})
+
+    def _get_training(self, task_id: str) -> Any:
+        try:
+            return self.app.tasks.get_typed(task_id, "training")
+        except KeyError:
+            raise ApiError(404, "not_found", f"训练赛任务不存在: {task_id}") from None
+
+    def _api_training_get(self, task_id: str) -> None:
+        task = self._get_training(task_id)
+        return self._send_json(200, self.app.tasks.status_dict(task))
+
+    def _api_training_cancel(self, task_id: str) -> None:
+        self._get_training(task_id)
+        task = self.app.tasks.cancel(task_id)
+        return self._send_json(200, {"ok": True, "status": task.status})
+
+    def _api_training_export(self, task_id: str, query: str) -> None:
+        self._get_training(task_id)
+        args = self._query_args(query)
+        fmt = (args.get("format") or "json").strip().lower()
+        path = self.app.tasks.export_file(task_id, fmt)
+        suffix = path.suffix.lower() or ".dat"
+        content_type = {
+            ".json": "application/json; charset=utf-8",
+            ".csv": "text/csv; charset=utf-8",
+        }.get(suffix)
+        return self._send_file(
+            path,
+            content_type=content_type,
+            cache="no-store",
+            download_name=f"{task_id}{suffix}",
+            inline=False,
+        )
+
     # -- 缺陷搜索 API -----------------------------------------------------
 
     def _api_bugfind_create(self) -> None:
@@ -1523,6 +1591,8 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _api_task_report(self, task_id: str, *, kind: str) -> None:
         if kind == "tournament":
             self._get_tournament(task_id)
+        elif kind == "training":
+            self._get_training(task_id)
         else:
             self._get_bugfind(task_id)
         path = self.app.tasks.report_file(task_id)
@@ -1536,7 +1606,12 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _api_task_replay(self, task_id: str, kind: str, filename: str) -> None:
         """锦标赛/缺陷搜索在 ``<out_dir>/replays/`` 下保存的某场回放。"""
-        task = self._get_tournament(task_id) if kind == "tournament" else self._get_bugfind(task_id)
+        if kind == "tournament":
+            task = self._get_tournament(task_id)
+        elif kind == "training":
+            task = self._get_training(task_id)
+        else:
+            task = self._get_bugfind(task_id)
         out_dir = getattr(task, "out_dir", None)
         if out_dir is None:
             raise ApiError(404, "not_found", f"任务没有输出目录: {task_id}")

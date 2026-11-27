@@ -31,7 +31,7 @@ STATIC = ROOT / "lite3_arena" / "web" / "static"
 IMAGES = ROOT / "docs" / "images"
 DOC = ROOT / "docs" / "界面使用说明.md"
 
-VIEW_MODULES = ["match", "arena", "lab", "tournament", "replay", "bugfind"]
+VIEW_MODULES = ["match", "arena", "lab", "tournament", "training", "replay", "bugfind"]
 THREE_PATH = STATIC / "js" / "lib" / "three.module.js"
 THREE_LICENSE = STATIC / "js" / "lib" / "THREE_LICENSE.txt"
 FK_PATH = STATIC / "js" / "fk.js"
@@ -157,6 +157,7 @@ def test_api_paths_match_frozen_contract():
         "/result",
         "/export",
         "/api/tournament",
+        "/api/training",
         "/api/bugfind",
         "/replays/",
         "/state",

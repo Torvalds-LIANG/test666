@@ -80,7 +80,7 @@ class AsyncTask:
     """一个异步 CLI 任务（锦标赛或缺陷搜索）。"""
 
     id: str
-    kind: str  # "tournament" | "bugfind"
+    kind: str  # "tournament" | "training" | "bugfind"
     status: str = "running"
     created_at: float = field(default_factory=time.time)
     started_at: float = 0.0
@@ -224,6 +224,19 @@ def build_cli_argv(
             argv += ["--arenas", ",".join(str(x) for x in body["arena_ids"])]
         if body.get("spawn_modes"):
             argv += ["--spawn-modes", ",".join(str(x) for x in body["spawn_modes"])]
+        return argv
+    if kind == "training":
+        argv = [
+            sys.executable, "-m", "lite3_arena", "training",
+            "--config", str(config_path),
+            "--out", str(out_dir),
+            "--progress-file", str(progress_path),
+        ]
+        workers = body.get("max_workers")
+        if workers is not None:
+            argv += ["--workers", str(int(workers))]
+        if body.get("save_replays"):
+            argv.append("--save-replays")
         return argv
     raise TaskError(400, "bad_request", f"未知任务类型: {kind!r}")
 
@@ -384,6 +397,69 @@ def _normalize_bugfind_body(body: Any) -> dict[str, Any]:
     return config
 
 
+def _normalize_training_body(body: Any) -> dict[str, Any]:
+    """训练赛请求体：trainers/trainees + 常用实验参数。"""
+    if not isinstance(body, dict):
+        raise TaskError(400, "bad_request", "请求体必须是 JSON object")
+    config = dict(body)
+    trainers = _normalize_strategy_list(config.get("trainers"))
+    trainees = _normalize_strategy_list(config.get("trainees"))
+    trainer_ids = {str(item["id"]) for item in trainers}
+    trainee_ids = {str(item["id"]) for item in trainees}
+    overlap = trainer_ids & trainee_ids
+    if overlap:
+        raise TaskError(
+            400, "bad_request",
+            "训练者和被训练者不能包含同一策略: " + ", ".join(sorted(overlap)),
+        )
+    config["trainers"] = trainers
+    config["trainees"] = trainees
+
+    try:
+        seeds = int(config.get("seeds_per_pair", config.get("seeds", 3)))
+    except (TypeError, ValueError):
+        raise TaskError(400, "bad_request", "request.seeds_per_pair 必须是整数") from None
+    if not (1 <= seeds <= 1000):
+        raise TaskError(400, "bad_request", "request.seeds_per_pair 需在 [1, 1000]")
+    config["seeds_per_pair"] = seeds
+
+    workers = config.get("max_workers", 0)
+    try:
+        workers_i = int(workers)
+    except (TypeError, ValueError):
+        raise TaskError(400, "bad_request", "request.max_workers 必须是整数") from None
+    if not (0 <= workers_i <= 64):
+        raise TaskError(400, "bad_request", "request.max_workers 需在 [0, 64]")
+    config["max_workers"] = workers_i
+
+    if "arena_ids" in config and config["arena_ids"] is not None:
+        ids = config["arena_ids"]
+        if not isinstance(ids, list) or any(not isinstance(x, str) for x in ids):
+            raise TaskError(400, "bad_request", "request.arena_ids 必须是场地 id 字符串数组")
+        config["arena_ids"] = list(ids)
+
+    sensor = config.get("sensor")
+    if sensor is not None:
+        if not isinstance(sensor, str) or not sensor.strip():
+            raise TaskError(400, "bad_request", "request.sensor 必须是非空字符串")
+        config["sensors"] = [sensor.strip()]
+    sensors = config.get("sensors")
+    if sensors is not None:
+        if isinstance(sensors, str):
+            sensors = [sensors]
+        if not isinstance(sensors, list) or any(
+            not isinstance(x, str) or not x.strip() for x in sensors
+        ):
+            raise TaskError(400, "bad_request", "request.sensors 必须是感知档字符串数组")
+        config["sensors"] = [x.strip() for x in sensors]
+
+    try:
+        config["seed_base"] = int(config.get("seed_base", 7000))
+    except (TypeError, ValueError):
+        raise TaskError(400, "bad_request", "request.seed_base 必须是整数") from None
+    config["save_replays"] = bool(config.get("save_replays", False))
+    return config
+
 
 # ---------------------------------------------------------------------------
 # 残留任务恢复（服务异常退出后的孤儿进程/陈旧进度）
@@ -464,7 +540,7 @@ def recover_orphaned_tasks(results_dir: str | Path, *, kill_live: bool = True,
     for out_dir in sorted(root.iterdir()):
         if not out_dir.is_dir():
             continue
-        if out_dir.name[:2] not in ("t_", "b_"):
+        if out_dir.name[:2] not in ("t_", "b_", "r_"):
             continue
         progress = out_dir / "progress.json"
         if not progress.is_file():
@@ -505,7 +581,9 @@ def recover_orphaned_tasks(results_dir: str | Path, *, kill_live: bool = True,
                 action = "dead"
                 note = "任务子进程已退出，标记为中断（未完成）"
         _write_progress_status(progress, status="error", error=note, recovered=True)
-        record = {"task_dir": out_dir.name, "kind": "tournament" if out_dir.name[:2] == "t_" else "bugfind",
+        kind = {"t_": "tournament", "r_": "training", "b_": "bugfind"}.get(
+            out_dir.name[:2], "bugfind")
+        record = {"task_dir": out_dir.name, "kind": kind,
                   "action": action, "pid": pid, "note": note}
         try:
             (out_dir / "orphan_recovery.json").write_text(
@@ -567,7 +645,7 @@ class TaskManager:
     # -- 创建任务 ---------------------------------------------------------
 
     def create(self, kind: str, body: Any) -> AsyncTask:
-        if kind not in ("tournament", "bugfind"):
+        if kind not in ("tournament", "training", "bugfind"):
             raise TaskError(400, "bad_request", f"未知任务类型: {kind!r}")
         if self._closed:
             raise TaskError(503, "unavailable", "服务正在关闭，无法创建任务")
@@ -579,6 +657,8 @@ class TaskManager:
             )
         if kind == "tournament":
             config = _normalize_tournament_body(body)
+        elif kind == "training":
+            config = _normalize_training_body(body)
         else:
             config = _normalize_bugfind_body(body)
 
@@ -590,7 +670,7 @@ class TaskManager:
                     503, "unavailable",
                     f"同时运行的任务已达上限（{self.max_running}），请等待现有任务完成",
                 )
-            prefix = "t" if kind == "tournament" else "b"
+            prefix = {"tournament": "t", "training": "r", "bugfind": "b"}[kind]
             task_id = f"{prefix}_{time.strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(3)}"
             out_dir = self.results_dir / task_id
             task = AsyncTask(id=task_id, kind=kind, config=config, out_dir=out_dir)
@@ -617,15 +697,14 @@ class TaskManager:
         task.out_dir.mkdir(parents=True, exist_ok=True)
         if task.kind == "tournament":
             task.config_path = task.out_dir / "tournament_config.json"
-            task.config_path.write_text(
-                json.dumps(task.config, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+        elif task.kind == "training":
+            task.config_path = task.out_dir / "training_config.json"
         else:
             # CLI bugfind 没有 --config 参数：把请求体存档备查（同时供测试用）
             task.config_path = task.out_dir / "bugfind_config.json"
-            task.config_path.write_text(
-                json.dumps(task.config, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+        task.config_path.write_text(
+            json.dumps(task.config, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         task.progress_path = task.out_dir / "progress.json"
         task.progress_path.write_text(
             json.dumps({"done": 0, "total": 0, "status": "running", "error": None},
@@ -787,11 +866,13 @@ class TaskManager:
             task.progress_error = str(data.get("message") or "CLI 报告任务失败")
 
     def expected_result_name(self, task: AsyncTask) -> str:
-        return "result.json" if task.kind == "tournament" else "bug_report.json"
+        return "result.json" if task.kind in ("tournament", "training") else "bug_report.json"
 
     def _result_candidates(self, task: AsyncTask) -> list[str]:
         if task.kind == "tournament":
             return ["result.json", "tournament_result.json"]
+        if task.kind == "training":
+            return ["result.json", "training_result.json"]
         return ["bug_report.json", "bugreport.json", "bug_find_result.json"]
 
     def _load_result(self, task: AsyncTask) -> None:
@@ -816,7 +897,8 @@ class TaskManager:
         # 兜底：任意非配置文件
         try:
             for path in sorted(task.out_dir.glob("*.json")):
-                if path.name in ("tournament_config.json", "bugfind_config.json", "progress.json"):
+                if path.name in ("tournament_config.json", "training_config.json",
+                                  "bugfind_config.json", "progress.json"):
                     continue
                 try:
                     data = json.loads(path.read_text(encoding="utf-8"))
@@ -873,6 +955,15 @@ class TaskManager:
                 "progress": progress,
                 "result": result,
                 "report_url": f"/api/tournament/{task.id}/report",
+                "error": task.error,
+            }
+        if task.kind == "training":
+            return {
+                "training_id": task.id,
+                "status": task.status,
+                "progress": progress,
+                "result": result,
+                "report_url": f"/api/training/{task.id}/report",
                 "error": task.error,
             }
         return {
@@ -941,6 +1032,8 @@ class TaskManager:
             candidates.append(task.out_dir / "report.html")
             if task.kind == "bugfind":
                 candidates.append(task.out_dir / "bug_report.html")
+            elif task.kind == "training":
+                candidates.append(task.out_dir / "training_report.html")
         for path in candidates:
             if path.is_file():
                 return path
@@ -948,7 +1041,7 @@ class TaskManager:
 
     def export_file(self, task_id: str, fmt: str) -> Path:
         task = self.get(task_id)
-        if task.kind != "tournament":
+        if task.kind not in ("tournament", "training"):
             raise TaskError(404, "not_found", "该任务不支持导出")
         if task.status != "done":
             raise TaskError(409, "conflict", "任务尚未完成，结果不可导出")

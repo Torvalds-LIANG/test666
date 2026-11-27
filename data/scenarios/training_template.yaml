@@ -1,0 +1,38 @@
+# 训练赛配置模板（复制后修改；YAML 或 JSON 均可）
+#
+# 规则：
+#   - 每个被训练者都要和所有训练者、所有被训练者（包括自己）各打 seeds_per_pair 场；
+#   - 训练者之间不打比赛；
+#   - 被训练者 vs 自己（自对弈）会运行，但不计入得分/胜率/排名，只在报告的
+#     “自对弈（分析用）”和明细里展示。
+#
+# 用法：
+#   python -m lite3_arena training --config data/scenarios/我的训练赛.yaml \
+#       --out results/trainings/我的训练赛
+#
+# 总场次 = (训练者数 × 被训练者数 + 被训练者数 × (被训练者数 + 1) / 2)
+#          × seeds_per_pair
+
+trainers:
+  - id: hold_center
+    display_name: 教练·守中
+  - id: keep_distance
+    display_name: 教练·控距
+
+trainees:
+  - id: orbit
+    display_name: 学员·环绕
+  - id: bulldoze
+    display_name: 学员·推土
+  - id: feint_bait
+    display_name: 学员·佯攻
+
+arena_ids: [square_3m, circle_4m, octagon_5m]
+seeds_per_pair: 5
+sensors: [realistic]
+rules: official_corrected
+spawn: symmetric
+robot: lite3_factory
+seed_base: 7000
+max_workers: 0          # 0 = 自动（CPU 核数-1，上限 8）；建议正式跑改 12
+save_replays: false     # 自对弈+训练赛场次可能很多，默认不存回放

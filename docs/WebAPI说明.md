@@ -155,6 +155,11 @@ close_server(server)                             # 幂等，可重复调用
 | POST | `/api/tournament/<id>/cancel` | 取消任务 |
 | GET | `/api/tournament/<id>/report` | 自包含 HTML 报告 |
 | GET | `/api/tournament/<id>/export?format=json\|csv` | 下载结果 JSON/CSV |
+| POST | `/api/training` | 创建训练赛异步任务 |
+| GET | `/api/training/<id>` | 进度/结果 |
+| POST | `/api/training/<id>/cancel` | 取消训练赛 |
+| GET | `/api/training/<id>/report` | 训练赛 HTML 报告 |
+| GET | `/api/training/<id>/export?format=json\|csv` | 下载结果 JSON/CSV |
 | POST | `/api/bugfind` | 创建缺陷搜索异步任务 |
 | GET | `/api/bugfind/<id>` | 进度/结果（BugReport） |
 | GET | `/api/bugfind/<id>/report` | 缺陷搜索 HTML 报告 |
@@ -532,6 +537,36 @@ GET /api/tournament/<tournament_id>/replays/<replay_id>.json   # 任务作用域
 `/api/meta` 的 `replays` 列表也会包含这些回放（便于"回放/分析"视图直接列出）。
 
 ---
+
+## 6.5 训练赛（异步任务）
+
+训练赛与锦标赛共用 TaskManager 的子进程/进度/结果读取机制，但使用独立任务前缀
+`r_` 和独立 schema `lite3arena.training.v1`。
+
+```http
+POST /api/training
+{"trainers": ["hold_center", "keep_distance"],
+ "trainees": ["orbit", "bulldoze"],
+ "seeds_per_pair": 5,
+ "arena_ids": ["square_3m"],
+ "sensor": "realistic",
+ "max_workers": 12,
+ "save_replays": false}
+→ 200 {"training_id": "r_20261127_..._ab12cd"}
+
+GET /api/training/<id>
+→ 200 {"training_id": "...", "status": "done", "progress": {...},
+       "result": {TrainingResult}, "report_url": "/api/training/<id>/report",
+       "error": null}
+```
+
+- 对局规则：每个被训练者和所有训练者、所有被训练者（含自己）各打
+  `seeds_per_pair` 场；训练者之间不打。
+- 自对弈 `scored=false`，不计入 `rankings` / 期望得分；`self_matches` 单独统计。
+- 子进程命令：`python -m lite3_arena training --config <training_config.json>
+  --out <out> --progress-file <progress>`。
+- 结果文件：`result.json`、`report.html`、`matches.csv`、`summary.csv`；
+  回放位于 `<out>/replays/`（开启 `save_replays` 时）。
 
 ## 7. 缺陷搜索（bug 搜索）
 

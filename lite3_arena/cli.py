@@ -5,6 +5,7 @@
     python -m lite3_arena app        [--host 127.0.0.1] [--port 8765] [--no-browser]
     python -m lite3_arena match      --a <id[:k=v,...]> --b <id[:k=v,...]> [--arena square_3m] ...
     python -m lite3_arena tournament --config <yaml|json> [--out <dir>] ...
+    python -m lite3_arena training   --config <yaml|json> [--out <dir>] ...
     python -m lite3_arena bugfind    --victim <id> [--opponents a,b] ...
     python -m lite3_arena replay     <replay.json> [--gif out.gif] [--html out.html]
     python -m lite3_arena report     <tournament_result.json> [--out <dir>]
@@ -315,6 +316,51 @@ def cmd_tournament(args: argparse.Namespace) -> int:
     for name, info in sorted(result.ratings.items(), key=lambda kv: -kv[1].get("elo", 0)):
         _print(f"  {info.get('display_name', name):24s} Elo {info.get('elo', 0):7.1f}  "
                f"胜/负/平 {info.get('wins', 0)}/{info.get('losses', 0)}/{info.get('draws', 0)}")
+    return 0
+
+
+def cmd_training(args: argparse.Namespace) -> int:
+    from lite3_arena.analysis import training as TR
+
+    cfg_path = Path(args.config)
+    if not cfg_path.exists():
+        raise CliError(f"配置文件不存在: {cfg_path}")
+    text = cfg_path.read_text(encoding="utf-8")
+    if cfg_path.suffix.lower() in (".yaml", ".yml"):
+        import yaml
+        data = yaml.safe_load(text)
+    else:
+        data = json.loads(text)
+    if not isinstance(data, dict):
+        raise CliError("配置文件顶层必须是 object")
+    if args.seeds is not None:
+        data["seeds_per_pair"] = int(args.seeds)
+    if args.workers is not None:
+        data["max_workers"] = int(args.workers)
+    if args.save_replays:
+        data["save_replays"] = True
+    out_dir = Path(args.out) if args.out else _default_out_dir("trainings")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    data["out_dir"] = str(out_dir)
+
+    cfg = TR.training_config_from_dict(data)
+    progress = _progress_writer(args.progress_file)
+    _print(f"训练赛开始：训练者 {len(cfg.trainers)} 个，被训练者 {len(cfg.trainees)} 个；输出目录 {out_dir}")
+    result = TR.run_training(cfg, progress=progress)
+    result_path = _write_json(out_dir / "result.json", result.to_dict())
+    report_path = TR.write_training_report(result, out_dir)
+    if args.progress_file:
+        Path(args.progress_file).write_text(json.dumps(
+            {"done": len(result.matches), "total": len(result.matches),
+             "status": "done", "error": None}), encoding="utf-8")
+    _print(f"完成：{len(result.matches)} 场（计分 {result.scored_matches}，自对弈 {result.self_matches}），"
+           f"用时 {result.elapsed_s:.1f}s")
+    _print(f"结果: {result_path}")
+    _print(f"报告: {report_path}")
+    _print("被训练者排名（自对弈不计分）：")
+    for item in result.rankings:
+        _print(f"  {item['rank']}. {item['display_name']:24s} 期望得分 {item['expected_score']:.3f}  "
+               f"胜/平/负 {item['wins']}/{item['draws']}/{item['losses']}  自对弈 {item['self_matches']} 场")
     return 0
 
 
@@ -653,6 +699,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--progress-file", default="", help="进度 JSON 文件（Web 轮询用）")
     sp.add_argument("--save-replays", action="store_true")
     sp.set_defaults(func=cmd_tournament)
+
+    # training
+    sp = sub.add_parser("training", help="跑训练赛并生成报告")
+    sp.add_argument("--config", required=True, help="训练赛配置 YAML/JSON")
+    sp.add_argument("--seeds", type=int, default=None, help="每对种子数覆盖")
+    sp.add_argument("--workers", type=int, default=None, help="并行进程数")
+    sp.add_argument("--out", default="", help="输出目录")
+    sp.add_argument("--progress-file", default="", help="进度 JSON 文件（Web 轮询用）")
+    sp.add_argument("--save-replays", action="store_true")
+    sp.set_defaults(func=cmd_training)
 
     # bugfind
     sp = sub.add_parser("bugfind", help="策略缺陷搜索")

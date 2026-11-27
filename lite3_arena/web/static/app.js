@@ -11,6 +11,7 @@ import { MatchView } from './js/views/match.js';
 import { ArenaView } from './js/views/arena.js';
 import { LabView } from './js/views/lab.js';
 import { TournamentView } from './js/views/tournament.js';
+import { TrainingView } from './js/views/training.js';
 import { ReplayView } from './js/views/replay.js';
 import { BugfindView } from './js/views/bugfind.js';
 
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { id: 'arena', label: '场地', icon: 'arena' },
   { id: 'lab', label: '策略实验室', icon: 'flask' },
   { id: 'tournament', label: '锦标赛', icon: 'trophy' },
+  { id: 'training', label: '训练赛', icon: 'target' },
   { id: 'replay', label: '回放', icon: 'replay' },
   { id: 'bugfind', label: '缺陷搜索', icon: 'bug' },
 ];
@@ -51,6 +53,7 @@ class App {
       arena: new ArenaView(this),
       lab: new LabView(this),
       tournament: new TournamentView(this),
+      training: new TrainingView(this),
       replay: new ReplayView(this),
       bugfind: new BugfindView(this),
     };

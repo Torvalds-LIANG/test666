@@ -115,6 +115,32 @@ def main():
             "<!doctype html><html><body><h1>假锦标赛报告</h1></body></html>",
             encoding="utf-8")
         (out / "matches.csv").write_text("a,b,winner\n", encoding="utf-8")
+    elif args.kind == "training":
+        result = {
+            "schema_version": "lite3arena.training.v1",
+            "config": cfg,
+            "trainers": cfg.get("trainers", []),
+            "trainees": cfg.get("trainees", []),
+            "matches": [],
+            "per_trainee": {},
+            "per_trainer": {},
+            "matrix": {},
+            "self_play": {},
+            "rankings": [],
+            "replay_ids": [replay_id],
+            "elapsed_s": 0.1,
+            "out_dir": str(out),
+            "training_id": out.name,
+            "total_matches": total,
+            "scored_matches": max(0, total - 1),
+            "self_matches": 1,
+        }
+        (out / "result.json").write_text(
+            json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        (out / "report.html").write_text(
+            "<!doctype html><html><body><h1>假训练赛报告</h1></body></html>",
+            encoding="utf-8")
+        (out / "matches.csv").write_text("a,b,winner\n", encoding="utf-8")
     else:
         report = {"schema_version": "lite3arena.bugreport.v1",
                   "victim": cfg.get("victim"), "worst": [],
@@ -677,3 +703,61 @@ def test_bugfind_cli_argv_has_separate_sensor_flags(tmp_path: Path):
     assert argv[argv.index("--spawn-modes") + 1] == "symmetric"
     with pytest.raises(Exception):
         _normalize_bugfind_body({"victim": "a", "opponents": ["b"], "victim_sensor": 1})
+
+
+def _poll_training(client: Client, task_id: str, timeout: float = 20.0) -> dict[str, Any]:
+    deadline = time.time() + timeout
+    last: dict[str, Any] = {}
+    while time.time() < deadline:
+        status, _headers, data = client.get(f"/api/training/{task_id}")
+        assert status == 200, data
+        last = data
+        if data["status"] != "running":
+            return data
+        time.sleep(0.05)
+    raise AssertionError(f"训练赛任务未在 {timeout}s 内结束，最后一次: {last}")
+
+
+def test_training_lifecycle(env):
+    client, _server, tmp = env
+    body = {
+        "trainers": ["hold_center", "orbit"],
+        "trainees": ["keep_distance"],
+        "seeds_per_pair": 2,
+        "max_workers": 1,
+        "arena_ids": ["square_3m"],
+    }
+    status, _headers, created = client.post("/api/training", body)
+    assert status == 200
+    assert set(created.keys()) == {"training_id"}
+    task_id = created["training_id"]
+    assert task_id.startswith("r_")
+
+    final = _poll_training(client, task_id)
+    assert set(final.keys()) == {
+        "training_id", "status", "progress", "result", "report_url", "error"
+    }
+    assert final["status"] == "done"
+    assert final["progress"]["total"] >= 1
+    assert final["result"]["schema_version"] == "lite3arena.training.v1"
+    assert final["report_url"] == f"/api/training/{task_id}/report"
+
+    status, _headers, raw = client.get(final["report_url"], raw=True)
+    assert status == 200
+    assert "假训练赛报告" in raw.decode("utf-8")
+    assert client.get(f"/api/training/{task_id}/export?format=json")[0] == 200
+    assert client.get(f"/api/training/{task_id}/export?format=csv")[0] == 200
+    assert (tmp / "results" / task_id / "training_config.json").is_file()
+
+    # 训练者/被训练者重叠 / 空列表必须在 API 层拦住
+    for bad in (
+        {"trainers": [], "trainees": ["a"]},
+        {"trainers": ["a"], "trainees": []},
+        {"trainers": ["a"], "trainees": ["a"]},
+        {"trainers": "a", "trainees": ["b"]},
+        {"trainers": ["a"], "trainees": ["b"], "seeds_per_pair": 0},
+        {"trainers": ["a"], "trainees": ["b"], "max_workers": 999},
+    ):
+        status, _headers, data = client.post("/api/training", bad)
+        assert status == 400, f"{bad} 应返回 400，实际 {status} {data}"
+        assert data["error"]["code"] == "bad_request"
