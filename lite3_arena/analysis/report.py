@@ -372,6 +372,7 @@ def _config_section(result: TournamentResult, generated_at: str) -> str:
         f"<td>{_esc(item.get('key'))}</td>"
         f"<td>{_esc(item.get('display_name'))}</td>"
         f"<td><code>{_esc(item.get('id'))}</code></td>"
+        f"<td>{_esc(item.get('description') or '')}</td>"
         f"<td>{_esc(json.dumps(item.get('params') or {}, ensure_ascii=False))}</td>"
         "</tr>"
         for item in strategies
@@ -408,7 +409,7 @@ def _config_section(result: TournamentResult, generated_at: str) -> str:
       <details>
         <summary>策略清单与参数</summary>
         <table class="data">
-          <thead><tr><th>键</th><th>显示名</th><th>策略 id</th><th>参数</th></tr></thead>
+          <thead><tr><th>键</th><th>显示名</th><th>策略 id</th><th>策略描述</th><th>参数</th></tr></thead>
           <tbody>{strategy_rows}</tbody>
         </table>
       </details>
@@ -428,7 +429,8 @@ def _elo_table(result: TournamentResult) -> str:
         body.append(
             "<tr>"
             f"<td>{_esc(entry.get('rank'))}</td>"
-            f"<td>{_esc(entry.get('display_name') or key)}</td>"
+            f"<td>{_esc(entry.get('display_name') or key)}"
+            f"<br><span style='color:#777;font-size:11px'>{_esc(entry.get('description') or '')}</span></td>"
             f"<td class='num'>{_fmt(entry.get('elo'), 1)}</td>"
             f"<td class='num'>{_esc(ci_text)}</td>"
             f"<td class='num'>{_fmt(entry.get('bt_rating'), 1)}</td>"
@@ -900,6 +902,7 @@ def _write_summary_csv(result: TournamentResult, path: Path) -> None:
         row: dict[str, Any] = {
             "key": key,
             "display_name": entry.get("display_name", key),
+            "description": entry.get("description", ""),
             "rank": (result.ratings.get(key) or {}).get("rank", ""),
             "elo": (result.ratings.get(key) or {}).get("elo", ""),
             "bt_rating": (result.ratings.get(key) or {}).get("bt_rating", ""),

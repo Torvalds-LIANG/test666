@@ -818,6 +818,16 @@ def derive_match_seed(seed_base: int, i: int, j: int, k: int) -> int:
     return int(x % 0x7FFFFFFF)
 
 
+def _strategy_descriptions(strategies: Sequence[StrategySpec]) -> dict[str, str]:
+    """策略 id -> 中文描述（结果页/报告展示用；插件策略也会包含）。"""
+    try:
+        from lite3_arena.strategies.base import list_strategies
+
+        return {cls.id: str(getattr(cls, "description", "") or "") for cls in list_strategies()}
+    except Exception:  # pragma: no cover - 策略库未就绪时降级为空
+        return {}
+
+
 def _strategy_keys(strategies: Sequence[StrategySpec]) -> tuple[list[str], dict[str, str]]:
     """给每个策略生成唯一键（重复 display_name 自动加 ``#2``）与显示名映射。"""
     keys: list[str] = []
@@ -864,12 +874,15 @@ def _resolved_config_payload(
     robot: RobotProfile | None = None,
 ) -> dict[str, Any]:
     robot = robot if robot is not None else RobotProfile()
+    descriptions = _strategy_descriptions(cfg.strategies)
     return {
         "tournament_id": tournament_id,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "schema_version": SCHEMA_TOURNAMENT,
         "strategies": [
-            {"key": key, "display_name": names.get(key, key), **to_dict(spec)}
+            {"key": key, "display_name": names.get(key, key),
+             "description": descriptions.get(spec.id, ""),
+             **to_dict(spec)}
             for key, spec in zip(keys, cfg.strategies)
         ],
         "seeds_per_pair": cfg.seeds_per_pair,
@@ -1479,6 +1492,20 @@ def _build_result(
     ratings = _ratings.compute_ratings(ordered_matches, keys, names)
     matrix = _ratings.build_win_matrix(ordered_matches, keys)
     per_strategy = _metrics.aggregate_metrics(ordered_matches, keys, names)
+    # 把策略描述注入结果（Elo 表/报告/CSV 与 Web 结果页展示）
+    descriptions = _strategy_descriptions(cfg.strategies)
+    key_to_id: dict[str, str] = {}
+    for match in ordered_matches:
+        a_key, b_key = match.get("a_key"), match.get("b_key")
+        a_id, b_id = match.get("a_id"), match.get("b_id")
+        if a_key and a_id:
+            key_to_id[str(a_key)] = str(a_id)
+        if b_key and b_id:
+            key_to_id[str(b_key)] = str(b_id)
+    for key, entry in ratings.items():
+        entry["description"] = descriptions.get(key_to_id.get(str(key), ""), "")
+    for key, entry in per_strategy.items():
+        entry["description"] = descriptions.get(key_to_id.get(str(key), ""), "")
     replay_ids = tuple(
         str(m["replay_id"]) for m in ordered_matches if m.get("replay_id")
     )

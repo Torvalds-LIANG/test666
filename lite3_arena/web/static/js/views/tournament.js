@@ -612,13 +612,17 @@ export class TournamentView {
     const body = document.createElement('div');
     body.innerHTML = `
       <div class="pair-summary">
-        <div class="pair-team"><b>${esc(ra?.name || keyA)}</b><span>Elo ${fmtNum(ra?.elo, 0)}</span></div>
+        <div class="pair-team"><b>${esc(ra?.name || keyA)}</b><span>Elo ${fmtNum(ra?.elo, 0)}</span>${
+          ra && ra.description ? `<span class="pair-team-desc" title="${esc(ra.description)}">${esc(ra.description)}</span>` : ''
+        }</div>
         <div class="pair-record mono">
           <span class="win-text">${cell.wins ?? 0}</span> 胜
           <span class="draw-text">${cell.draws ?? 0}</span> 平
           <span class="loss-text">${cell.losses ?? 0}</span> 负
         </div>
-        <div class="pair-team right"><b>${esc(rb?.name || keyB)}</b><span>Elo ${fmtNum(rb?.elo, 0)}</span></div>
+        <div class="pair-team right"><b>${esc(rb?.name || keyB)}</b><span>Elo ${fmtNum(rb?.elo, 0)}</span>${
+          rb && rb.description ? `<span class="pair-team-desc" title="${esc(rb.description)}">${esc(rb.description)}</span>` : ''
+        }</div>
       </div>
       <div class="pair-matches">${
         matches.length
@@ -685,6 +689,33 @@ function defaultsOf(strategyId) {
   return out;
 }
 
+/**
+ * 兼容 Lead 新增的 result.ratings[key].description 字段：
+ * 优先用结果里的描述，其次查 result.config.strategies，最后用策略元数据兜底。
+ */
+function ratingDescription(value, key, result) {
+  if (value && typeof value.description === 'string' && value.description.trim()) {
+    return value.description.trim();
+  }
+  const ids = new Set(
+    [key, value && value.id, value && value.display_name, value && value.name].filter(Boolean)
+  );
+  const configStrategies = result && result.config && Array.isArray(result.config.strategies)
+    ? result.config.strategies
+    : [];
+  const found = configStrategies.find(
+    (s) => s && (ids.has(s.id) || ids.has(s.key) || ids.has(s.display_name) || ids.has(s.name))
+  );
+  if (found && typeof found.description === 'string' && found.description.trim()) {
+    return found.description.trim();
+  }
+  const metaStrategies = state.meta && Array.isArray(state.meta.strategies) ? state.meta.strategies : [];
+  const meta =
+    metaStrategies.find((s) => s && (ids.has(s.id) || ids.has(s.name))) ||
+    strategyById((value && (value.id || value.name)) || key);
+  return (meta && meta.description) || '';
+}
+
 function ratingsArray(result) {
   const raw = result?.ratings;
   if (!raw) return [];
@@ -693,6 +724,7 @@ function ratingsArray(result) {
       key: r.key || r.id || `s${i}`,
       ...r,
       id: r.id || r.key,
+      description: ratingDescription(r, r.key || r.id || `s${i}`, result),
     }));
   }
   return Object.entries(raw).map(([key, value]) => ({
@@ -700,6 +732,7 @@ function ratingsArray(result) {
     ...(value || {}),
     id: value?.id || key,
     name: value?.display_name || value?.name || strategyName(key) || key,
+    description: ratingDescription(value, key, result),
   }));
 }
 
@@ -759,7 +792,9 @@ function renderRatingsTable(ratings, sort) {
           i === 0 ? '<span class="badge tone-gold">冠军</span>' : i === 1 ? '<span class="badge tone-silver">亚军</span>' : i === 2 ? '<span class="badge tone-bronze">季军</span>' : '';
         return `<tr class="${i < 3 ? 'top-row' : ''}">
           <td class="rank-col">${rankBadge(i)}</td>
-          <td class="strategy-cell"><b>${esc(name)}</b><span class="muted small mono">${esc(r.key)}</span></td>
+          <td class="strategy-cell"><b>${esc(name)}</b><span class="muted small mono">${esc(r.key)}</span>${
+            r.description ? `<span class="strategy-desc-line" title="${esc(r.description)}">${esc(r.description)}</span>` : ''
+          }</td>
           <td class="mono elo-cell">${fmtNum(r.elo, 1)}</td>
           <td class="mono">${fmtNum(r.matches, 0)}</td>
           <td class="mono win-text">${fmtNum(r.wins, 0)}</td>

@@ -959,7 +959,7 @@ export class MockBackend {
 
   meta() {
     return {
-      version: '1.3.0-mock',
+      version: '1.4.0-mock',
       project_root: 'C:/Users/25504/Documents/lite3-arena-lab',
       mock: true,
       strategies: MOCK_STRATEGIES.map((s) => ({ ...s, params: s.params.map((p) => ({ ...p })) })),

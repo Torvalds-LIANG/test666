@@ -7,6 +7,7 @@
 - 源码中不使用 ``console.error``（前端约定：可恢复问题用 ``console.warn``）；
 - docs/images 下每个视图截图存在、PNG 尺寸 ≤1920 宽且文件 ≤500KB；
 - 界面使用说明.md 存在且引用了截图；
+- 策略描述完整显示 / 多参数策略实验室布局的 CSS 与渲染逻辑约束；
 - 用标准库 HTTP 服务做一次静态资源冒烟。
 """
 from __future__ import annotations
@@ -262,6 +263,52 @@ def test_3d_screenshots_exist():
         assert width <= 1920 and width >= 1280, f"{name} 尺寸异常 {width}x{height}"
         assert size <= 500 * 1024, f"{name} 体积 {size / 1024:.0f}KB > 500KB"
         assert size > 40 * 1024, f"{name} 疑似黑屏/空白（{size / 1024:.0f}KB）"
+
+
+# ---------------------------------------------------------------------------
+# 备赛版 UI 优化：策略描述完整显示 / 多参数策略布局
+# ---------------------------------------------------------------------------
+
+
+def _css_rule_block(css: str, selector: str) -> str:
+    match = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    assert match, f"styles.css 缺少规则块: {selector}"
+    return match.group(1)
+
+
+def test_strategy_descriptions_display_in_full():
+    """策略卡片/实验室说明完整多行显示；锦标赛结果与对阵详情有描述回退逻辑。"""
+    css = (STATIC / "styles.css").read_text(encoding="utf-8")
+    pick = _css_rule_block(css, ".strategy-pick-desc")
+    assert "white-space: normal" in pick, "锦标赛策略描述必须正常换行"
+    assert "text-overflow: ellipsis" not in pick, "策略描述不能省略号截断"
+    assert "overflow: hidden" not in pick, "策略描述不能 hidden 裁切"
+    lab_desc = _css_rule_block(css, ".strategy-desc p")
+    assert "white-space: normal" in lab_desc or "overflow-wrap" in lab_desc
+
+    tournament_js = (STATIC / "js" / "views" / "tournament.js").read_text(encoding="utf-8")
+    assert "ratingDescription" in tournament_js, "缺少 ratings description 回退实现"
+    assert "result.config.strategies" in tournament_js, "缺少 config.strategies 描述回退"
+    assert "strategy-desc-line" in tournament_js, "Elo 排名表未渲染策略描述"
+    assert "pair-team-desc" in tournament_js, "对阵详情未渲染双方描述"
+    assert "strategy.desc" not in tournament_js  # 防止误用不存在的字段
+
+    lab_js = (STATIC / "js" / "views" / "lab.js").read_text(encoding="utf-8")
+    assert "manyParams" in lab_js and "paramCount >= 12" in lab_js
+
+    doc = DOC.read_text(encoding="utf-8")
+    assert "两列紧凑" in doc and "ratings[key].description" in doc
+
+
+def test_lab_layout_handles_many_params_without_overlap():
+    """策略实验室行高/滚动修复：多参数卡片不被规则说明遮挡，整页可纵向滚动。"""
+    css = (STATIC / "styles.css").read_text(encoding="utf-8")
+    view_lab = _css_rule_block(css, ".view-lab")
+    assert "max-content max-content" in view_lab, "策略实验室行高应使用 max-content 避免被压缩"
+    assert "align-content: start" in view_lab, "策略实验室应对齐到顶部并允许纵向滚动"
+    assert "overflow-y: auto" in view_lab
+    assert '[data-many-params="1"]' in css, "缺少多参数策略两列布局样式"
+    assert "grid-template-columns: repeat(2" in css
 
 
 # ---------------------------------------------------------------------------

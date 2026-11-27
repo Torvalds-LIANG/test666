@@ -28,6 +28,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 from lite3_arena import PROJECT_ROOT, RESULTS_DIR
+from lite3_arena.web.proc_guard import (
+    create_job_guard,
+    is_pid_alive,
+    spawn_creationflags,
+    terminate_tree,
+)
 
 __all__ = [
     "TaskError",
@@ -93,6 +99,8 @@ class AsyncTask:
     progress_error: str | None = None
     cancelled: bool = False
     proc: subprocess.Popen[bytes] | None = None
+    pid: int | None = None
+    job: Any = None  # proc_guard.JobGuard（Windows Job Object；其它平台为空实现）
     thread: threading.Thread | None = None
     _log_file: Any = None
 
@@ -328,6 +336,139 @@ def _normalize_bugfind_body(body: Any) -> dict[str, Any]:
     return config
 
 
+
+# ---------------------------------------------------------------------------
+# 残留任务恢复（服务异常退出后的孤儿进程/陈旧进度）
+# ---------------------------------------------------------------------------
+PROGRESS_RUNNING = "running"
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_progress_status(path: Path, *, status: str, error: str | None,
+                           recovered: bool = False) -> None:
+    data = _read_json(path)
+    data["status"] = str(status)
+    data["error"] = error
+    data.setdefault("done", 0)
+    data.setdefault("total", 0)
+    if recovered:
+        data["recovered_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        data["recovered"] = True
+    try:
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    except OSError:  # pragma: no cover
+        _LOG.warning("写进度文件失败: %s", path, exc_info=True)
+
+
+def _task_meta_path(out_dir: Path) -> Path:
+    return out_dir / "task_meta.json"
+
+
+def _write_task_meta(task: "AsyncTask") -> None:
+    """记录任务 PID / 所属 Web 服务 PID，供下次启动恢复残留任务。"""
+    if task.out_dir is None or task.pid is None:
+        return
+    try:
+        _task_meta_path(task.out_dir).write_text(json.dumps({
+            "task_id": task.id,
+            "kind": task.kind,
+            "pid": int(task.pid),
+            "manager_pid": os.getpid(),
+            "started_at": task.started_at or time.time(),
+            "out_dir": str(task.out_dir),
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:  # pragma: no cover
+        _LOG.warning("写 task_meta.json 失败: %s", task.out_dir, exc_info=True)
+
+
+def _terminate_process_tree(pid: int | None, *, timeout: float = 8.0) -> None:
+    """终止任务进程树（Windows taskkill /T；POSIX 进程组）。"""
+    if not pid:
+        return
+    try:
+        terminate_tree(int(pid), timeout=timeout)
+    except Exception:  # pragma: no cover
+        _LOG.warning("终止任务进程树失败 PID=%s", pid, exc_info=True)
+
+
+def recover_orphaned_tasks(results_dir: str | Path, *, kill_live: bool = True,
+                           manager_pid: int | None = None) -> list[dict[str, Any]]:
+    """扫描旧 Web 任务目录，终止/标记"服务退出后残留"的任务。
+
+    判定依据 ``<out_dir>/task_meta.json`` 中的 ``pid`` 与 ``manager_pid``：
+    - 子进程存活且其 Web 服务进程已不在 → 视为孤儿，终止进程树并标记 error；
+    - 子进程已退出 → 标记 error（任务未完成）；
+    - 子进程存活且属于另一个仍在运行的 Web 服务 → 保留不动；
+    - 旧版本没有 task_meta 的 running 进度 → 仅标记中断（不杀未知进程）。
+    """
+    root = Path(results_dir)
+    if not root.is_dir():
+        return []
+    current_pid = int(manager_pid) if manager_pid is not None else os.getpid()
+    recovered: list[dict[str, Any]] = []
+    for out_dir in sorted(root.iterdir()):
+        if not out_dir.is_dir():
+            continue
+        if out_dir.name[:2] not in ("t_", "b_"):
+            continue
+        progress = out_dir / "progress.json"
+        if not progress.is_file():
+            continue
+        data = _read_json(progress)
+        if str(data.get("status") or "") != PROGRESS_RUNNING:
+            continue
+        if (out_dir / "result.json").is_file() or (out_dir / "bug_report.json").is_file():
+            # 进程已产出结果但进度未来得及更新：按完成处理，不误标
+            try:
+                data["status"] = "done"
+                data["error"] = None
+                data.setdefault("recovered_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
+                progress.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            except OSError:  # pragma: no cover
+                pass
+            continue
+        meta = _read_json(_task_meta_path(out_dir))
+        pid = int(meta.get("pid") or 0) or None
+        owner = int(meta.get("manager_pid") or 0) or None
+        action = "no_meta"
+        note = "旧版本任务没有 PID 记录，已标记为中断；如仍有残留进程请手动检查"
+        if pid:
+            alive = is_pid_alive(pid)
+            owner_alive = bool(owner and owner != current_pid and is_pid_alive(owner))
+            if alive and owner_alive:
+                # 另一个仍存活的 Web 服务实例拥有它，交给那个实例管理
+                continue
+            if alive:
+                if kill_live:
+                    _terminate_process_tree(pid)
+                    action = "killed"
+                    note = f"检测到服务退出后残留的 CLI 任务（PID {pid}），已终止进程树"
+                else:
+                    action = "alive"
+                    note = f"检测到残留 CLI 任务（PID {pid}），未终止（kill_live=False）"
+            else:
+                action = "dead"
+                note = "任务子进程已退出，标记为中断（未完成）"
+        _write_progress_status(progress, status="error", error=note, recovered=True)
+        record = {"task_dir": out_dir.name, "kind": "tournament" if out_dir.name[:2] == "t_" else "bugfind",
+                  "action": action, "pid": pid, "note": note}
+        try:
+            (out_dir / "orphan_recovery.json").write_text(
+                json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:  # pragma: no cover
+            pass
+        recovered.append(record)
+        _LOG.warning("恢复残留任务 %s：%s", out_dir.name, note)
+    return recovered
+
+
 # ---------------------------------------------------------------------------
 # 任务管理器
 # ---------------------------------------------------------------------------
@@ -354,6 +495,16 @@ class TaskManager:
         self._tasks: dict[str, AsyncTask] = {}
         self._stop_evt = threading.Event()
         self._closed = False
+        # 只有真实 Web 服务（默认 results 目录 + 项目根）才自动扫描旧任务；
+        # 测试使用临时结果目录时不会触碰真实结果。
+        self.recovered: list[dict[str, Any]] = []
+        if (results_dir is None and self.results_dir == RESULTS_DIR
+                and self.root.resolve() == PROJECT_ROOT.resolve()):
+            try:
+                self.recovered = recover_orphaned_tasks(
+                    self.results_dir, manager_pid=os.getpid())
+            except Exception:  # pragma: no cover - 恢复失败不应阻断服务启动
+                _LOG.warning("残留任务扫描失败", exc_info=True)
 
     # -- CLI 就绪判断 -----------------------------------------------------
 
@@ -456,10 +607,6 @@ class TaskManager:
         env["PYTHONIOENCODING"] = "utf-8"
         old_path = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = str(self.root) + (os.pathsep + old_path if old_path else "")
-        creationflags = 0
-        if os.name == "nt":  # pragma: no cover - Windows 专用
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
         task._log_file = open(task.log_path, "ab")  # noqa: SIM115 - 生命周期由 monitor 关闭
         try:
             task.proc = subprocess.Popen(
@@ -469,7 +616,7 @@ class TaskManager:
                 stdin=subprocess.DEVNULL,
                 stdout=task._log_file,
                 stderr=subprocess.STDOUT,
-                creationflags=creationflags,
+                **spawn_creationflags(),
             )
         except Exception:
             try:
@@ -478,6 +625,16 @@ class TaskManager:
                 task._log_file = None
             raise
         task.started_at = time.time()
+        task.pid = int(task.proc.pid)
+        # Windows Job Object：服务被强杀/控制台关闭时由内核回收整个任务进程树，
+        # 避免 CLI+multiprocessing worker 变孤儿（2026-11-27 实测问题）。
+        try:
+            task.job = create_job_guard()
+            if not task.job.assign(task.pid):
+                task.job = None
+        except Exception:  # pragma: no cover
+            task.job = None
+        _write_task_meta(task)
         task.thread = threading.Thread(
             target=self._monitor, args=(task,), name=f"lite3-task-{task.id}", daemon=True
         )
@@ -513,6 +670,13 @@ class TaskManager:
             if log_file is not None:
                 try:
                     log_file.close()
+                except Exception:  # pragma: no cover
+                    pass
+            job = getattr(task, "job", None)
+            task.job = None
+            if job is not None:
+                try:
+                    job.close()
                 except Exception:  # pragma: no cover
                     pass
 
@@ -678,15 +842,17 @@ class TaskManager:
             if task.status != "running":
                 return task
             task.cancelled = True
+        # 先按进程树终止（Windows taskkill /T），否则只杀 Popen 壳进程会留下 worker
+        _terminate_process_tree(task.pid)
         proc = task.proc
-        if proc is not None:
+        if proc is not None and proc.poll() is None:
             try:
                 proc.terminate()
             except Exception:  # pragma: no cover - 进程可能已退出
                 pass
         thread = task.thread
         if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=2.5)
+            thread.join(timeout=3.0)
         proc = task.proc
         if proc is not None and proc.poll() is None:
             try:
@@ -779,6 +945,7 @@ class TaskManager:
         self._stop_evt.set()
         running = [t for t in tasks if t.status == "running"]
         for task in running:
+            _terminate_process_tree(task.pid)
             proc = task.proc
             if proc is not None:
                 try:
@@ -796,6 +963,13 @@ class TaskManager:
             if proc is not None and proc.poll() is None:
                 try:
                     proc.kill()
+                except Exception:  # pragma: no cover
+                    pass
+            job = getattr(task, "job", None)
+            task.job = None
+            if job is not None:
+                try:
+                    job.close()
                 except Exception:  # pragma: no cover
                     pass
         for thread in threads:

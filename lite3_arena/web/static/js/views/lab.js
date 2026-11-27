@@ -283,8 +283,12 @@ export class LabView {
     const sid = $(`#lab-sid-${index}`, root);
     if (sid) sid.textContent = strat?.id || '—';
     const paramsBox = $(`#lab-params-${index}`, root);
+    const paramCount = (strat?.params || []).length;
     const count = $(`#lab-param-count-${index}`, root);
-    if (count) count.textContent = `${(strat?.params || []).length} 项`;
+    if (count) count.textContent = `${paramCount} 项`;
+    // 参数 >=12 项时切两列紧凑布局（CSS 见 .agent-card[data-many-params="1"]）
+    const card = paramsBox ? paramsBox.closest('.agent-card') : null;
+    if (card) card.dataset.manyParams = paramCount >= 12 ? '1' : '0';
     if (paramsBox) {
       renderParams(paramsBox, strat?.params || [], agent.params, (key, value) => {
         agent.params[key] = value;
