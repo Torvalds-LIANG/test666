@@ -552,6 +552,7 @@ POST /api/training
  "seeds_per_pair": 5,
  "arena_ids": ["square_3m"],
  "sensor": "realistic",
+ "rules": {"rounds": 5, "round_seconds": 150},
  "max_workers": 12,
  "save_replays": false}
 → 200 {"training_id": "r_20261127_..._ab12cd"}
@@ -565,6 +566,9 @@ GET /api/training/<id>
 - 对局规则：每个被训练者和所有训练者、所有被训练者（含自己）各打
   `seeds_per_pair` 场；训练者之间不打。
 - 自对弈 `scored=false`，不计入 `rankings` / 期望得分；`self_matches` 单独统计。
+- 请求体支持 `rules`：可传规则预设名（如 `official_corrected`）或完整规则对象
+  （`rounds` / `round_seconds` / `contact_mode` / `boundary_mode` / `timeout_outcome` 等）；
+  未传则用 `official_corrected`。报告“实验配置”会显示最终规则（v1.5.1）。
 - 子进程命令：`python -m lite3_arena training --config <training_config.json>
   --out <out> --progress-file <progress>`。
 - 结果文件：`result.json`、`report.html`、`matches.csv`、`summary.csv`、

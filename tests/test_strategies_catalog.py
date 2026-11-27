@@ -85,4 +85,15 @@ def test_normalize_training_body_keeps_explicit_display_name():
 
 def test_version_is_1_5():
     import lite3_arena
-    assert lite3_arena.__version__ == "1.5.0"
+    assert lite3_arena.__version__ == "1.5.1"
+
+
+def test_normalize_training_body_keeps_rules():
+    rules = {"rounds": 5, "round_seconds": 150, "contact_mode": "fault",
+             "boundary_mode": "body", "timeout_outcome": "draw"}
+    body = _normalize_training_body({
+        "trainers": ["edge_guard"], "trainees": ["qoder_patient"],
+        "seeds_per_pair": 1, "arena_ids": ["square_3m"], "rules": rules,
+    })
+    assert body["rules"]["rounds"] == 5
+    assert body["rules"]["round_seconds"] == 150

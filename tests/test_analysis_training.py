@@ -207,3 +207,29 @@ def test_builtin_training_uses_display_names_and_descriptions(tmp_path: Path):
     assert (tmp_path / "builtin" / "trainers_by_trainee.csv").is_file()
     rows = (tmp_path / "builtin" / "trainers_by_trainee.csv").read_text(encoding="utf-8-sig")
     assert "trainee_expected" in rows and "陪练24" in rows
+
+
+def test_training_accepts_custom_rules(tmp_path: Path):
+    data = {
+        "trainers": ["edge_guard"],
+        "trainees": ["qoder_patient"],
+        "seeds_per_pair": 1,
+        "arena_ids": ["square_3m"],
+        "rules": {
+            "contact_mode": "fault", "boundary_mode": "body",
+            "rounds": 2, "round_seconds": 30, "timeout_outcome": "draw",
+            "max_match_seconds": 120,
+        },
+        "out_dir": str(tmp_path / "rules"),
+        "engine_factory": "mock",
+    }
+    cfg = training_config_from_dict(data)
+    assert cfg.rules["rounds"] == 2
+    assert cfg.rules["round_seconds"] == 30
+    report = run_training(cfg, inline=True)
+    assert report.config["rules"]["rounds"] == 2
+    assert report.config["rules"]["round_seconds"] == 30
+    path = write_training_report(report, tmp_path / "rules")
+    html = path.read_text(encoding="utf-8")
+    assert "回合数=2" in html
+    assert "每回合=30" in html

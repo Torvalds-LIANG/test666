@@ -8,7 +8,7 @@
 import {
   $, $$, esc, fmtNum, fmtPct, toast, icon, downloadText, confirmDialog,
 } from '../ui.js';
-import { state, presetList, strategyName, strategyById } from '../state.js';
+import { state, presetList, presetProfile, strategyName, strategyById } from '../state.js';
 import { api, isMock } from '../api.js';
 import { emptyState, loadingRow } from '../widgets.js';
 
@@ -23,12 +23,16 @@ export class TrainingView {
     this.selectedTrainers = new Set();
     this.selectedTrainees = new Set();
     this.autoDemoStarted = false;
+    this.rulesPreset = 'official_corrected';
+    this.rulesRounds = null;
+    this.rulesSeconds = null;
   }
 
   mount(root) {
     const meta = state.meta || {};
     const strategies = (meta.strategies || []).filter((s) => s.id !== 'human');
     const sensors = presetList('sensors');
+    const rulesList = presetList('rules');
     const arenas = meta.arenas || [];
     if (!this.selectedTrainers.size && strategies.length) {
       this.selectedTrainers.add(strategies[0].id);
@@ -70,6 +74,9 @@ export class TrainingView {
                 <label class="field"><span>感知难度</span><select class="input" id="r-sensor">
                   ${sensors.map((s) => `<option value="${esc(s.id)}" ${s.id === 'realistic' ? 'selected' : ''}>${esc(s.name || s.id)}</option>`).join('')}
                 </select></label>
+                <label class="field"><span>规则预设</span><select class="input" id="r-rules">${ruleOptions(rulesList, this.rulesPreset)}</select></label>
+                <label class="field"><span>回合数（覆盖）</span><input class="input mono" id="r-rules-rounds" type="number" min="1" max="20" value="3" title="覆盖规则预设的回合数"></label>
+                <label class="field"><span>单回合时长 s（超时）</span><input class="input mono" id="r-rules-seconds" type="number" min="1" max="600" step="1" value="45" title="覆盖规则预设的单回合时长"></label>
                 <label class="field"><span>种子基数</span><input class="input mono" id="r-seedbase" type="number" value="7000"></label>
                 <label class="field field-inline"><span>保存回放</span><label class="switch"><input type="checkbox" id="r-save-replays"><span class="switch-track"></span></label></label>
               </div>
@@ -102,6 +109,7 @@ export class TrainingView {
     this.bind(root);
     this.refreshCounts();
     this.refreshSummaries();
+    this.syncRuleFields();
     this.refreshEstimate();
     this.renderProgress();
     if (this.task) {
@@ -165,6 +173,20 @@ export class TrainingView {
     $('#r-arenas', root)?.addEventListener('change', () => this.syncArenaChips());
     $('#r-seeds', root)?.addEventListener('change', () => this.refreshEstimate());
     $('#r-workers', root)?.addEventListener('change', () => this.refreshEstimate());
+    $('#r-rules', root)?.addEventListener('change', (ev) => {
+      this.rulesPreset = ev.target.value;
+      this.rulesRounds = null;
+      this.rulesSeconds = null;
+      this.syncRuleFields();
+    });
+    $('#r-rules-rounds', root)?.addEventListener('change', (ev) => {
+      this.rulesRounds = Math.max(1, Math.min(20, Math.round(Number(ev.target.value) || 1)));
+      ev.target.value = this.rulesRounds;
+    });
+    $('#r-rules-seconds', root)?.addEventListener('change', (ev) => {
+      this.rulesSeconds = Math.max(1, Math.min(600, Number(ev.target.value) || 1));
+      ev.target.value = this.rulesSeconds;
+    });
   }
 
   syncSelection(kind) {
@@ -206,6 +228,42 @@ export class TrainingView {
   specFor(id) {
     const s = strategyById(id);
     return { id, params: {}, display_name: (s && s.name) || id };
+  }
+
+  rulesPresetData() {
+    const list = presetList('rules');
+    const found = list.find((p) => p && p.id === this.rulesPreset) || list[0] || null;
+    return presetProfile(found) || { rounds: 3, round_seconds: 45, inter_round_seconds: 1 };
+  }
+
+  ruleFieldValue(kind) {
+    const preset = this.rulesPresetData();
+    if (kind === 'rounds') return this.rulesRounds ?? preset.rounds ?? 3;
+    return this.rulesSeconds ?? preset.round_seconds ?? 45;
+  }
+
+  syncRuleFields() {
+    const roundsEl = $('#r-rules-rounds', this.els.root);
+    const secondsEl = $('#r-rules-seconds', this.els.root);
+    if (roundsEl) roundsEl.value = this.ruleFieldValue('rounds');
+    if (secondsEl) secondsEl.value = this.ruleFieldValue('round_seconds');
+  }
+
+  rulesWithOverrides() {
+    const preset = this.rulesPresetData();
+    const rules = (preset && typeof preset === 'object') ? { ...preset } : {
+      contact_mode: 'fault', boundary_mode: 'body', timeout_outcome: 'draw',
+    };
+    const rounds = Math.max(1, Math.min(20, Math.round(Number(this.ruleFieldValue('rounds')) || 1)));
+    const seconds = Math.max(1, Math.min(600, Number(this.ruleFieldValue('round_seconds')) || 1));
+    rules.rounds = rounds;
+    rules.round_seconds = seconds;
+    const inter = Number(rules.inter_round_seconds) || 0;
+    rules.max_match_seconds = Math.max(
+      Number(rules.max_match_seconds) || 0,
+      rounds * (seconds + inter) + 10,
+    );
+    return rules;
   }
 
   syncArenaChips() {
@@ -252,6 +310,7 @@ export class TrainingView {
       max_workers: Math.max(0, Number($('#r-workers', this.els.root)?.value) || 0),
       sensor: $('#r-sensor', this.els.root)?.value || 'realistic',
       seed_base: Number($('#r-seedbase', this.els.root)?.value) || 7000,
+      rules: this.rulesWithOverrides(),
       arena_ids: this.selectedArenaIds(),
       save_replays: Boolean($('#r-save-replays', this.els.root)?.checked),
     };
@@ -551,6 +610,12 @@ export class TrainingView {
         </div>
       </section>`;
   }
+}
+
+function ruleOptions(list, selected) {
+  return (list || [])
+    .map((r) => `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''}>${esc(r.name || r.id)}</option>`)
+    .join('');
 }
 
 export default TrainingView;
