@@ -649,3 +649,31 @@ def test_real_cli_tournament_with_plugin_strategy(tmp_path):
         assert "example_shadow" in ratings or "example_shadow" in match_ids
     finally:
         close_server(server)
+
+
+def test_bugfind_cli_argv_has_separate_sensor_flags(tmp_path: Path):
+    """Web 请求的 victim_sensor / opponent_sensor 必须落到 CLI 参数，不能丢。"""
+    from lite3_arena.web.tournaments import _normalize_bugfind_body
+
+    body = {
+        "victim": "hold_center",
+        "opponents": ["keep_distance"],
+        "seeds": 1,
+        "victim_sensor": "ideal",
+        "opponent_sensor": "harsh",
+        "arena_ids": ["square_3m"],
+        "spawn_modes": ["symmetric"],
+    }
+    config = _normalize_bugfind_body(body)
+    argv = build_cli_argv(
+        "bugfind", config, tmp_path / "bugfind_config.json",
+        tmp_path, tmp_path / "progress.json",
+    )
+    assert "--victim-sensor" in argv
+    assert argv[argv.index("--victim-sensor") + 1] == "ideal"
+    assert "--opponent-sensor" in argv
+    assert argv[argv.index("--opponent-sensor") + 1] == "harsh"
+    assert argv[argv.index("--arenas") + 1] == "square_3m"
+    assert argv[argv.index("--spawn-modes") + 1] == "symmetric"
+    with pytest.raises(Exception):
+        _normalize_bugfind_body({"victim": "a", "opponents": ["b"], "victim_sensor": 1})

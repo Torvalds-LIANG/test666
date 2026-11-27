@@ -1501,6 +1501,11 @@ export class MockBackend {
 
   computeBugReport(task) {
     const rng = mulberry32(hashString(`${task.id}:${task.victim}:${task.opponents.join(',')}`));
+    const victimSensor = task.body?.victim_sensor || task.body?.sensor || 'harsh';
+    const opponentSensor = task.body?.opponent_sensor || task.body?.sensor || 'harsh';
+    const sensorLabel = victimSensor === opponentSensor
+      ? victimSensor
+      : `${victimSensor}→${opponentSensor}`;
     const arenas = task.body?.arena_ids?.length
       ? task.body.arena_ids
       : RAW_ARENAS.slice(0, 4).map((a) => a.id);
@@ -1531,8 +1536,8 @@ export class MockBackend {
           body: {
             arena: { arena_id: arenaId },
             agents: [
-              { strategy: { id: task.victim, params: {} }, sensor: 'harsh', display_name: '受害者' },
-              { strategy: { id: oppId, params: {} }, sensor: 'realistic', display_name: '对手' },
+              { strategy: { id: task.victim, params: {} }, sensor: victimSensor, display_name: '受害者' },
+              { strategy: { id: oppId, params: {} }, sensor: opponentSensor, display_name: '对手' },
             ],
             rules: { ...findPreset(RULES, 'official_corrected'), rounds: 2, round_seconds: 15 },
             spawn: { ...findPreset(SPAWNS, 'near_edge') },
@@ -1583,7 +1588,7 @@ export class MockBackend {
       worst_scenes: scenes,
       worst_scenarios: scenes.map((s) => ({
         rank: s.rank,
-        label: `对手=${s.opponent_name} / 场地=${s.arena_name} / 严重度 ${s.severity}`,
+        label: `对手=${s.opponent_name} / 场地=${s.arena_name} / 感知=${sensorLabel} / 严重度 ${s.severity}`,
         matches: 1,
         expected_score: Math.max(0, 1 - s.severity / 4),
         not_won_rate: 1,
@@ -1594,16 +1599,21 @@ export class MockBackend {
         seed: s.seed,
         opponent_name: s.opponent_name,
         arena_id: s.arena_name,
-        sensor_id: task.body?.sensor || 'harsh',
+        sensor_id: sensorLabel,
+        victim_sensor_id: victimSensor,
+        opponent_sensor_id: opponentSensor,
         score: s.outcome === 'collision' ? [0, 0] : [0, 1],
         result: s.outcome === 'collision' ? 'draw' : 'loss',
         failure_types: [s.outcome],
         severity: s.severity,
         replay_id: s.replay_id,
-        scene_label: `对手=${s.opponent_name} / 场地=${s.arena_name}`,
+        scene_label: `对手=${s.opponent_name} / 场地=${s.arena_name} / 感知=${sensorLabel}`,
       })),
-      sensor: task.body?.sensor || 'harsh',
-      config: task.body,
+      sensor: sensorLabel,
+      victim_sensor: victimSensor,
+      opponent_sensor: opponentSensor,
+      config: { ...task.body, sensors: [sensorLabel],
+                victim_sensors: [victimSensor], opponent_sensors: [opponentSensor] },
       elapsed_s: Math.round(total * 0.18 * 10) / 10,
       summary_text: `【缺陷搜索报告（Mock）】受害策略：${victimMeta?.name || task.victim}\n计划 ${total} 场，未获胜 ${notWon} 场（未获胜率 ${(total ? (notWon / total) * 100 : 0).toFixed(1)}%）；其中碰撞 ${failureTypes.collision || 0} 场、被逼出界 ${failureTypes.out || 0} 场、超时 ${failureTypes.timeout || 0} 场。`,
     };

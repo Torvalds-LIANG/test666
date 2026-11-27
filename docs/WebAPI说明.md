@@ -540,7 +540,11 @@ POST /api/bugfind
 {"victim": {"id": "hold_center", "params": {"aggression": 0.7}},
  "opponents": ["keep_distance", "orbit"],
  "seeds": 20,
- "max_workers": 0}
+ "max_workers": 0,
+ "victim_sensor": "realistic",
+ "opponent_sensor": "harsh",
+ "arena_ids": ["square_3m"],
+ "spawn_modes": ["symmetric", "near_edge"]}
 → 200 {"bugfind_id": "b_20261121_101500_ef34ab"}
 
 GET /api/bugfind/<id>
@@ -557,13 +561,18 @@ GET /api/bugfind/<id>/report
 → 200 text/html
 ```
 
-- 子进程命令：`python -m lite3_arena bugfind --victim <id[:k=v]> [--opponents a,b] --seeds N --out … --progress-file …`。
+- 子进程命令：`python -m lite3_arena bugfind --victim <id[:k=v]> [--opponents a,b] --seeds N
+  [--victim-sensor realistic] [--opponent-sensor harsh]
+  [--sensors ideal,realistic,harsh] [--arenas square_3m] [--spawn-modes symmetric,near_edge]
+  --out … --progress-file …`。
 - 结果文件：`results/<bugfind_id>/bug_report.json`、报告 `report.html`、日志 `task.log`。
 - 失败场景回放：`report.replay_ids` / `report.replay_paths` 指向 `results/<bugfind_id>/replays/`；
   同样可用统一入口 `GET /replays/<replay_id>.json` 或
   `GET /api/bugfind/<bugfind_id>/replays/<replay_id>.json` 载入。
-- CLI 的 bugfind 只接受 `victim/opponents/seeds/workers` 参数；请求体中的其他字段会存档到
-  `results/<bugfind_id>/bugfind_config.json` 备查（暂不参与搜索维度配置，后续版本可扩展）。
+- 请求体支持 `victim_sensor` / `opponent_sensor` 分别指定双方感知档；旧字段 `sensor`
+  仍兼容（等价于两侧同档）。`sensors` 可传数组表示旧的同档扫描。`arena_ids` /
+  `spawn_modes` 也会传给 CLI（此前只存档未生效，这是 v1.4 的修复）。
+- 请求体仍会存档到 `results/<bugfind_id>/bugfind_config.json` 备查。
 - `victim`/`opponents` 支持 `id` 字符串或 `{id, params}`；参数值会拼成 CLI 语法
   `id:k=v,k2=v2`（值中含逗号/等号会被拒绝，400）。
 

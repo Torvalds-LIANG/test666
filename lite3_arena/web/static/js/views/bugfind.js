@@ -96,7 +96,11 @@ export class BugfindView {
               </div>
               <div class="form-grid two">
                 <label class="field"><span>每对种子数</span><input class="input mono" id="b-seeds" type="number" min="1" max="60" value="12"></label>
-                <label class="field"><span>感知难度</span><select class="input" id="b-sensor">
+                <span></span>
+                <label class="field"><span>受害者感知难度</span><select class="input" id="b-victim-sensor">
+                  ${sensors.map((s) => `<option value="${esc(s.id)}" ${s.id === 'harsh' ? 'selected' : ''}>${esc(s.name || s.id)}</option>`).join('')}
+                </select></label>
+                <label class="field"><span>对手感知难度</span><select class="input" id="b-opponent-sensor">
                   ${sensors.map((s) => `<option value="${esc(s.id)}" ${s.id === 'harsh' ? 'selected' : ''}>${esc(s.name || s.id)}</option>`).join('')}
                 </select></label>
               </div>
@@ -109,7 +113,7 @@ export class BugfindView {
                 <button class="btn btn-primary" id="b-run">${icon('bug', 13)} 开始搜索</button>
                 <button class="btn btn-ghost" id="b-cancel" disabled>取消</button>
               </div>
-              <p class="muted small">针对受害者策略自动搜索种子/初始条件/感知难度，找出最容易碰撞或出界的场景。</p>
+              <p class="muted small">受害者和对手可分别选择感知难度，用于模拟“我方感知差/对手感知好”等不对称场景；搜索种子/场地/出生条件，找出最容易碰撞或出界的场景。</p>
             </div>
           </section>
         </aside>
@@ -159,13 +163,15 @@ export class BugfindView {
     const victim = $('#b-victim', this.els.root)?.value;
     const opponents = $$('#b-opponents input:checked', this.els.root).map((i) => i.value);
     const seeds = Math.max(1, Math.min(60, Number($('#b-seeds', this.els.root)?.value) || 12));
-    const sensor = $('#b-sensor', this.els.root)?.value || 'harsh';
+    const victimSensor = $('#b-victim-sensor', this.els.root)?.value || 'harsh';
+    const opponentSensor = $('#b-opponent-sensor', this.els.root)?.value || 'harsh';
     const arenaIds = $$('#b-arenas input:checked', this.els.root).map((i) => i.value);
     const body = {
       victim,
       opponents,
       seeds,
-      sensor,
+      victim_sensor: victimSensor,
+      opponent_sensor: opponentSensor,
       arena_ids: arenaIds,
     };
     if (demoFast) body.demoFast = true;
@@ -503,6 +509,13 @@ function opponentNames(report) {
 
 function sensorNames(report) {
   const cfg = report.config || {};
+  const victim = cfg.victim_sensors || (report.victim_sensor ? [report.victim_sensor] : []);
+  const opponent = cfg.opponent_sensors || (report.opponent_sensor ? [report.opponent_sensor] : []);
+  if (victim.length || opponent.length) {
+    const v = victim.join('/') || '—';
+    const o = opponent.join('/') || '—';
+    return v === o ? v : `受害者 ${v} / 对手 ${o}`;
+  }
   if (Array.isArray(cfg.sensors)) return cfg.sensors.join(' / ');
   if (typeof cfg.sensors === 'string') return cfg.sensors;
   return report.sensor || '—';

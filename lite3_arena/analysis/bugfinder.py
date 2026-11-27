@@ -19,7 +19,9 @@ victim 并未丢分）。“碰撞/超时/出界”是**问题事件**，它们�
 --------
 - **对手池**：``opponents``（空则自动取已注册策略中的前 ``opponent_limit`` 个）；
 - **场地**：``arena_ids``（空则默认场地池前 ``arena_limit`` 个）；
-- **感知难度**：``sensors``（默认 ideal / realistic / harsh，两只狗都用该档案）；
+- **感知难度**：``sensors``（旧模式：两只狗使用同一档案逐档扫描）；
+  ``victim_sensors`` / ``opponent_sensors`` 可**分侧设置**，未设置的一侧沿用
+  ``sensors``；两侧都设置时取笛卡尔积（受害者档 × 对手档）；
 - **出生模式**：``spawn_modes``（默认 symmetric / near_edge）；
 - **规则变体**：``rules_variants``（默认 official_corrected，可加 experiment_push）；
 - **种子**：每个"场景组合"跑 ``seeds`` 场，种子由
@@ -111,7 +113,9 @@ _RESULT_WEIGHTS: dict[str, float] = {"win": 0.0, "draw": 2.0, "loss": 8.0, "erro
 _DIMENSIONS: tuple[tuple[str, str], ...] = (
     ("opponent", "对手"),
     ("arena", "场地"),
-    ("sensor", "感知难度"),
+    ("sensor", "感知组合"),
+    ("victim_sensor", "受害者感知"),
+    ("opponent_sensor", "对手感知"),
     ("spawn", "出生模式"),
     ("rules", "规则变体"),
 )
@@ -121,6 +125,8 @@ _DIMENSION_KEYS: dict[str, str] = {
     "opponent": "opponent_key",
     "arena": "arena_id",
     "sensor": "sensor_id",
+    "victim_sensor": "victim_sensor_id",
+    "opponent_sensor": "opponent_sensor_id",
     "spawn": "spawn_mode",
     "rules": "rules_id",
 }
@@ -129,6 +135,15 @@ _DIMENSION_KEYS: dict[str, str] = {
 # ===========================================================================
 # 数据契约
 # ===========================================================================
+def _as_sensor_tuple(value: Any) -> tuple[SensorProfile | str, ...]:
+    """把单个传感器档案/名称或可迭代对象统一成 tuple。"""
+    if value is None or value == ():
+        return ()
+    if isinstance(value, (str, SensorProfile, Mapping)):
+        return (value,)
+    return tuple(value)
+
+
 @dataclass
 class BugFindConfig:
     """缺陷搜索配置。
@@ -144,7 +159,13 @@ class BugFindConfig:
     out_dir: str = ""
     # ---- 场景维度 ----
     arena_ids: tuple[str, ...] = ()                 # 空 = 默认场地池（取前 arena_limit 个）
+    #: 两侧使用同一感知档并逐档扫描（兼容旧配置/CLI）。
+    #: 若下面 victim_sensors / opponent_sensors 任一非空，则改走"分侧感知"逻辑。
     sensors: tuple[SensorProfile | str, ...] = ("ideal", "realistic", "harsh")
+    #: 受害者（A 方）单独使用的感知档；空 = 沿用 sensors。
+    victim_sensors: tuple[SensorProfile | str, ...] = ()
+    #: 其他算法（B 方对手）单独使用的感知档；空 = 沿用 sensors。
+    opponent_sensors: tuple[SensorProfile | str, ...] = ()
     spawn_modes: tuple[SpawnConfig | str, ...] = ("symmetric", "near_edge")
     rules_variants: tuple[RulesConfig | str, ...] = ("official_corrected",)
     seed_base: int = 5000
@@ -167,10 +188,11 @@ class BugFindConfig:
         self.opponents = tuple(_coerce_strategy_spec(o) for o in self.opponents)
         if not isinstance(self.arena_ids, tuple):
             self.arena_ids = tuple(self.arena_ids or ())
-        if not isinstance(self.sensors, tuple):
-            self.sensors = (self.sensors,)
+        self.sensors = _as_sensor_tuple(self.sensors)
         if not self.sensors:
             self.sensors = ("realistic",)
+        self.victim_sensors = _as_sensor_tuple(self.victim_sensors)
+        self.opponent_sensors = _as_sensor_tuple(self.opponent_sensors)
         if not isinstance(self.spawn_modes, tuple):
             self.spawn_modes = (self.spawn_modes,)
         if not self.spawn_modes:
@@ -273,7 +295,9 @@ class _Scenario:
     combo_index: int
     opponent: StrategySpec
     arena: ArenaSpec
-    sensor: SensorProfile
+    victim_sensor: SensorProfile
+    opponent_sensor: SensorProfile
+    sensor_label: str
     spawn: SpawnConfig
     rules: RulesConfig
     rules_id: str
@@ -328,11 +352,29 @@ def _default_opponents(victim: StrategySpec, limit: int) -> tuple[StrategySpec, 
     return tuple(specs)
 
 
+def _sensor_id(sensor: SensorProfile) -> str:
+    """传感器档案的稳定短 id（自定义档案没有 id 时退回 name）。"""
+    return str(getattr(sensor, "id", "") or getattr(sensor, "name", "") or "custom")
+
+
+def _sensor_pair_label(victim_sensor: SensorProfile, opponent_sensor: SensorProfile) -> str:
+    """把分侧感知压成一个组合 label，兼容旧报告里的 sensor 维度。"""
+    v = _sensor_id(victim_sensor)
+    o = _sensor_id(opponent_sensor)
+    return v if v == o else f"{v}→{o}"
+
+
 def _scene_label(meta: Mapping[str, Any]) -> str:
+    victim_sensor = str(meta.get("victim_sensor_id") or meta.get("sensor_id") or "—")
+    opponent_sensor = str(meta.get("opponent_sensor_id") or meta.get("sensor_id") or "—")
+    if victim_sensor == opponent_sensor:
+        sensor_text = victim_sensor
+    else:
+        sensor_text = f"受害者:{victim_sensor}/对手:{opponent_sensor}"
     return (
         f"对手={meta.get('opponent_name') or meta.get('opponent_key')}"
         f" / 场地={meta.get('arena_id')}"
-        f" / 感知={meta.get('sensor_id')}"
+        f" / 感知={sensor_text}"
         f" / 出生={meta.get('spawn_mode')}"
         f" / 规则={meta.get('rules_id')}"
     )
@@ -348,7 +390,23 @@ def _scenarios(cfg: BugFindConfig) -> list[_Scenario]:
         arenas = list(_default_arena_pool())[: cfg.arena_limit]
     if not arenas:
         raise ValueError("场地池为空：无法做缺陷搜索")
-    sensors = [resolve_sensor_profile(s) for s in cfg.sensors] or [SensorProfile()]
+    legacy_sensors = [resolve_sensor_profile(s) for s in cfg.sensors] or [SensorProfile()]
+    if cfg.victim_sensors or cfg.opponent_sensors:
+        # 分侧感知：受害者档 × 对手档。只设一侧时，另一侧沿用 legacy sensors。
+        victim_sensors = [
+            resolve_sensor_profile(s) for s in (cfg.victim_sensors or cfg.sensors)
+        ] or [SensorProfile()]
+        opponent_sensors = [
+            resolve_sensor_profile(s) for s in (cfg.opponent_sensors or cfg.sensors)
+        ] or [SensorProfile()]
+        sensor_pairs = [
+            (victim_sensor, opponent_sensor)
+            for victim_sensor in victim_sensors
+            for opponent_sensor in opponent_sensors
+        ]
+    else:
+        # 旧行为：两侧使用同一个感知档逐档扫描。
+        sensor_pairs = [(sensor, sensor) for sensor in legacy_sensors]
     spawns = [resolve_spawn_config(s) for s in cfg.spawn_modes] or [SpawnConfig()]
     rules_entries = [_rule_entry(r) for r in cfg.rules_variants] or [("official_corrected", RulesConfig())]
     combos: list[_Scenario] = []
@@ -356,7 +414,7 @@ def _scenarios(cfg: BugFindConfig) -> list[_Scenario]:
     for opponent in opponents:
         for rules_id, rules in rules_entries:
             for arena in arenas:
-                for sensor in sensors:
+                for victim_sensor, opponent_sensor in sensor_pairs:
                     for spawn in spawns:
                         combo_index += 1
                         combos.append(
@@ -364,7 +422,9 @@ def _scenarios(cfg: BugFindConfig) -> list[_Scenario]:
                                 combo_index=combo_index,
                                 opponent=opponent,
                                 arena=arena,
-                                sensor=sensor,
+                                victim_sensor=victim_sensor,
+                                opponent_sensor=opponent_sensor,
+                                sensor_label=_sensor_pair_label(victim_sensor, opponent_sensor),
                                 spawn=spawn,
                                 rules=rules,
                                 rules_id=rules_id,
@@ -523,6 +583,8 @@ def _analyse(
             "opponent_name": meta["opponent_name"],
             "arena_id": meta["arena_id"],
             "sensor_id": meta["sensor_id"],
+            "victim_sensor_id": meta.get("victim_sensor_id", meta["sensor_id"]),
+            "opponent_sensor_id": meta.get("opponent_sensor_id", meta["sensor_id"]),
             "spawn_mode": meta["spawn_mode"],
             "rules_id": meta["rules_id"],
             "seed_index": meta.get("seed_index"),
@@ -553,7 +615,7 @@ def _analyse(
             bucket = scenario_buckets[combo_index] = _new_bucket(_scene_label(meta))
             bucket["combo_index"] = combo_index
             for key in ("opponent_key", "opponent_name", "arena_id", "sensor_id",
-                        "spawn_mode", "rules_id"):
+                        "victim_sensor_id", "opponent_sensor_id", "spawn_mode", "rules_id"):
                 bucket[key] = meta[key]
             if combo is not None:
                 bucket["rules_id"] = combo.rules_id
@@ -624,7 +686,9 @@ def _analyse(
             "seeds": cfg.seeds,
             "seed_base": cfg.seed_base,
             "arena_ids": sorted({c.arena.id for c in combos}),
-            "sensors": sorted({c.sensor.id for c in combos}),
+            "sensors": sorted({c.sensor_label for c in combos}),
+            "victim_sensors": sorted({_sensor_id(c.victim_sensor) for c in combos}),
+            "opponent_sensors": sorted({_sensor_id(c.opponent_sensor) for c in combos}),
             "spawn_modes": sorted({c.spawn.mode for c in combos}),
             "rules_variants": sorted({c.rules_id for c in combos}),
             "max_workers": cfg.max_workers,
@@ -754,7 +818,7 @@ def _summary_text(report: BugReport) -> str:
                 f"碰撞率 {_pct(item.get('collision_rate'))}"
                 f"（{item.get('matches')} 场）{replay}"
             )
-    for dim in ("sensor", "spawn"):
+    for dim in ("sensor", "victim_sensor", "opponent_sensor", "spawn"):
         rows = (report.by_dimension.get(dim) or {}).get("rows") or []
         if len(rows) >= 2:
             lines.append(
@@ -932,6 +996,8 @@ def write_bug_report(report: BugReport, out_dir: str | Path | None = None) -> Pa
                 "opponent_key": item.get("opponent_key"),
                 "arena_id": item.get("arena_id"),
                 "sensor_id": item.get("sensor_id"),
+                "victim_sensor_id": item.get("victim_sensor_id"),
+                "opponent_sensor_id": item.get("opponent_sensor_id"),
                 "spawn_mode": item.get("spawn_mode"),
                 "rules_id": item.get("rules_id"),
                 "seed": item.get("seed"),
@@ -1000,10 +1066,10 @@ def _build_tasks(
             match_config = MatchConfig(
                 arena=combo.arena,
                 agents=(
-                    AgentConfig(strategy=victim, sensor=combo.sensor, robot=robot,
+                    AgentConfig(strategy=victim, sensor=combo.victim_sensor, robot=robot,
                                 display_name=victim_key),
-                    AgentConfig(strategy=combo.opponent, sensor=combo.sensor, robot=robot,
-                                display_name=opponent_key),
+                    AgentConfig(strategy=combo.opponent, sensor=combo.opponent_sensor,
+                                robot=robot, display_name=opponent_key),
                 ),
                 rules=combo.rules,
                 spawn=combo.spawn,
@@ -1038,7 +1104,9 @@ def _build_tasks(
                 "opponent_id": combo.opponent.id,
                 "opponent_name": names.get(opponent_key, opponent_key),
                 "arena_id": combo.arena.id,
-                "sensor_id": combo.sensor.id,
+                "sensor_id": combo.sensor_label,
+                "victim_sensor_id": _sensor_id(combo.victim_sensor),
+                "opponent_sensor_id": _sensor_id(combo.opponent_sensor),
                 "spawn_mode": combo.spawn.mode,
                 "rules_id": combo.rules_id,
                 "seed_index": k,

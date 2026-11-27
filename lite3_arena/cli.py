@@ -328,9 +328,24 @@ def cmd_bugfind(args: argparse.Namespace) -> int:
         opponents = [parse_strategy_arg(x) for x in args.opponents.split(",") if x.strip()]
     out_dir = Path(args.out) if args.out else _default_out_dir("bugfind")
     out_dir.mkdir(parents=True, exist_ok=True)
-    cfg = BugFindConfig(victim=victim, opponents=tuple(opponents), seeds=int(args.seeds),
-                        max_workers=int(args.workers), out_dir=str(out_dir),
-                        robot=getattr(args, "robot", "lite3_factory") or "lite3_factory")
+    sensors = tuple(x.strip() for x in (getattr(args, "sensors", "") or "").split(",") if x.strip())
+    victim_sensor = str(getattr(args, "victim_sensor", "") or "").strip()
+    opponent_sensor = str(getattr(args, "opponent_sensor", "") or "").strip()
+    arena_ids = tuple(x.strip() for x in (getattr(args, "arenas", "") or "").split(",") if x.strip())
+    spawn_modes = tuple(x.strip() for x in (getattr(args, "spawn_modes", "") or "").split(",") if x.strip())
+    cfg = BugFindConfig(
+        victim=victim,
+        opponents=tuple(opponents),
+        seeds=int(args.seeds),
+        max_workers=int(args.workers),
+        out_dir=str(out_dir),
+        robot=getattr(args, "robot", "lite3_factory") or "lite3_factory",
+        sensors=sensors or ("ideal", "realistic", "harsh"),
+        victim_sensors=(victim_sensor,) if victim_sensor else (),
+        opponent_sensors=(opponent_sensor,) if opponent_sensor else (),
+        arena_ids=arena_ids,
+        spawn_modes=spawn_modes or ("symmetric", "near_edge"),
+    )
     progress = _progress_writer(args.progress_file)
     report = find_bugs(cfg, progress=progress)
     result_path = _write_json(out_dir / "bug_report.json", report.to_dict())
@@ -646,6 +661,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--seeds", type=int, default=20)
     sp.add_argument("--workers", type=int, default=0)
     sp.add_argument("--robot", default="lite3_factory", help="机器人能力档案（默认原厂步态）")
+    sp.add_argument("--sensors", default="",
+                    help="旧模式：两侧相同感知档，逗号分隔（默认 ideal,realistic,harsh）")
+    sp.add_argument("--victim-sensor", default="",
+                    help="受害者单独感知档（如 realistic/harsh）；不填则沿用 --sensors")
+    sp.add_argument("--opponent-sensor", default="",
+                    help="对手侧单独感知档；不填则沿用 --sensors")
+    sp.add_argument("--arenas", default="", help="场地 id 列表（逗号分隔）")
+    sp.add_argument("--spawn-modes", default="", help="出生模式列表（逗号分隔）")
     sp.add_argument("--out", default="")
     sp.add_argument("--progress-file", default="")
     sp.set_defaults(func=cmd_bugfind)

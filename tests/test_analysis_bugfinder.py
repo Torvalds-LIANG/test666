@@ -239,3 +239,94 @@ def test_find_bugs_inline_required_for_no_pool():
     cfg = BugFindConfig(victim="a", opponents=("b",), engine_factory="mock")
     with pytest.raises(TypeError):
         find_bugs("not-a-config", inline=True)  # type: ignore[arg-type]
+
+
+def test_bugfind_victim_and_opponent_sensor_can_differ(tmp_path: Path):
+    """分侧感知：受害者 ideal、对手 harsh，两面都写进场景/报告。"""
+    cfg = _cfg(
+        tmp_path,
+        seeds=1,
+        arena_ids=("square_3m",),
+        sensors=("realistic",),
+        victim_sensors=("ideal",),
+        opponent_sensors=("harsh",),
+        spawn_modes=("symmetric",),
+        save_replays=False,
+        max_replays=0,
+        out_dir=str(tmp_path / "bugfind_split_sensor"),
+    )
+    report = find_bugs(cfg, inline=True)
+    # 2 对手 × 1 规则 × 1 场地 × 1 感知组合 × 1 出生 × 1 种子
+    assert report.total_planned == 2
+    assert report.total_matches == 2
+    assert cfg.victim_sensors == ("ideal",)
+    assert cfg.opponent_sensors == ("harsh",)
+    for match in report.matches:
+        assert match["victim_sensor_id"] == "ideal"
+        assert match["opponent_sensor_id"] == "harsh"
+        assert match["sensor_id"] == "ideal→harsh"
+        assert "受害者:ideal/对手:harsh" in match["scene_label"]
+    assert report.config["victim_sensors"] == ["ideal"]
+    assert report.config["opponent_sensors"] == ["harsh"]
+    assert report.config["sensors"] == ["ideal→harsh"]
+    assert {row["value"] for row in report.by_dimension["victim_sensor"]["rows"]} == {"ideal"}
+    assert {row["value"] for row in report.by_dimension["opponent_sensor"]["rows"]} == {"harsh"}
+    # 每方单独列出，且场次守恒
+    for dim in ("sensor", "victim_sensor", "opponent_sensor"):
+        assert sum(row["matches"] for row in report.by_dimension[dim]["rows"]) == 2
+    # CSV 中也带分侧字段
+    csv_text = (tmp_path / "bugfind_split_sensor" / "bug_matches.csv").read_text(encoding="utf-8-sig")
+    assert "victim_sensor_id" in csv_text
+    assert "opponent_sensor_id" in csv_text
+
+
+def test_bugfind_legacy_same_sensor_dimension_still_works(tmp_path: Path):
+    cfg = _cfg(tmp_path, seeds=1, arena_ids=("square_3m",), spawn_modes=("symmetric",),
+               save_replays=False, max_replays=0,
+               out_dir=str(tmp_path / "bugfind_legacy_sensor"))
+    report = find_bugs(cfg, inline=True)
+    for match in report.matches:
+        assert match["victim_sensor_id"] == match["opponent_sensor_id"] == match["sensor_id"]
+    assert {row["value"] for row in report.by_dimension["sensor"]["rows"]} == {
+        "ideal", "realistic", "harsh"
+    }
+
+
+def test_bugfind_config_coerces_single_sensor_values():
+    cfg = BugFindConfig(
+        victim="hold_center", opponents=("bulldoze",),
+        victim_sensors="ideal", opponent_sensors="harsh",
+    )
+    assert cfg.victim_sensors == ("ideal",)
+    assert cfg.opponent_sensors == ("harsh",)
+
+
+def test_build_tasks_applies_separate_sensors_to_agents():
+    """引擎任务里两个 AgentConfig 必须拿到不同 SensorProfile，而不是只改报告字段。"""
+    from lite3_arena.analysis.bugfinder import _build_tasks, _scenarios, _strategy_keys
+
+    cfg = BugFindConfig(
+        victim=StrategySpec("a", {}, "A"),
+        opponents=(StrategySpec("b", {}, "B"),),
+        seeds=1,
+        arena_ids=("square_3m",),
+        sensors=("realistic",),
+        victim_sensors=("ideal",),
+        opponent_sensors=("harsh",),
+        spawn_modes=("symmetric",),
+        rules_variants=("quick_test",),
+        save_replays=False,
+        engine_factory="mock",
+    )
+    combos = _scenarios(cfg)
+    all_keys, names = _strategy_keys((cfg.victim, *[c.opponent for c in combos]))
+    tasks, metas = _build_tasks(
+        cfg, combos, bugfind_id="probe", victim_key=all_keys[0], names=names,
+        opponent_key_fn=lambda _o: all_keys[1],
+    )
+    assert len(tasks) == 1
+    agents = tasks[0]["match_config"]["agents"]
+    assert agents[0]["sensor"]["id"] == "ideal"
+    assert agents[1]["sensor"]["id"] == "harsh"
+    assert metas[0]["victim_sensor_id"] == "ideal"
+    assert metas[0]["opponent_sensor_id"] == "harsh"

@@ -214,6 +214,16 @@ def build_cli_argv(
         workers = body.get("max_workers", body.get("workers", 0)) or 0
         if int(workers) > 0:
             argv += ["--workers", str(int(workers))]
+        if body.get("sensors"):
+            argv += ["--sensors", ",".join(str(x) for x in body["sensors"])]
+        if body.get("victim_sensor"):
+            argv += ["--victim-sensor", str(body["victim_sensor"])]
+        if body.get("opponent_sensor"):
+            argv += ["--opponent-sensor", str(body["opponent_sensor"])]
+        if body.get("arena_ids"):
+            argv += ["--arenas", ",".join(str(x) for x in body["arena_ids"])]
+        if body.get("spawn_modes"):
+            argv += ["--spawn-modes", ",".join(str(x) for x in body["spawn_modes"])]
         return argv
     raise TaskError(400, "bad_request", f"未知任务类型: {kind!r}")
 
@@ -319,6 +329,44 @@ def _normalize_bugfind_body(body: Any) -> dict[str, Any]:
         raise TaskError(400, "bad_request", "request.opponents 必须是数组")
     for i, item in enumerate(opponents or []):
         _format_strategy_arg(item, f"request.opponents[{i}]")
+
+    # 感知：旧字段 sensor 仍兼容（两侧同档）；新字段可分别指定受害者/对手。
+    legacy_sensor = config.get("sensor")
+    if legacy_sensor is not None and not isinstance(legacy_sensor, str):
+        raise TaskError(400, "bad_request", "request.sensor 必须是字符串")
+    for field in ("victim_sensor", "opponent_sensor"):
+        value = config.get(field)
+        if value is not None:
+            if not isinstance(value, str) or not value.strip():
+                raise TaskError(400, "bad_request", f"request.{field} 必须是非空字符串")
+            config[field] = value.strip()
+    if legacy_sensor:
+        # 旧字段 sensor 作为缺省值：只覆盖没有显式指定的一侧。
+        if config.get("victim_sensor") is None:
+            config["victim_sensor"] = str(legacy_sensor).strip()
+        if config.get("opponent_sensor") is None:
+            config["opponent_sensor"] = str(legacy_sensor).strip()
+
+    sensors = config.get("sensors")
+    if sensors is not None:
+        if isinstance(sensors, str):
+            sensors = [sensors]
+        if not isinstance(sensors, list) or any(
+            not isinstance(x, str) or not x.strip() for x in sensors
+        ):
+            raise TaskError(400, "bad_request", "request.sensors 必须是感知档字符串数组")
+        config["sensors"] = [x.strip() for x in sensors]
+
+    for field in ("arena_ids", "spawn_modes"):
+        value = config.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, list) or any(
+            not isinstance(x, str) or not x.strip() for x in value
+        ):
+            raise TaskError(400, "bad_request", f"request.{field} 必须是字符串数组")
+        config[field] = [x.strip() for x in value]
+
     try:
         seeds = int(config.get("seeds", 20))
     except (TypeError, ValueError):
