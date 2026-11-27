@@ -36,11 +36,13 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import logging
 import sys
 import traceback
 from pathlib import Path
 from typing import Any, Iterable
 
+from lite3_arena.strategies.catalog import catalog_for
 from lite3_arena.core.types import (
     Action,
     ArenaSpec,
@@ -52,6 +54,8 @@ from lite3_arena.core.types import (
     to_dict,
 )
 
+logger = logging.getLogger("lite3_arena.strategies")
+
 __all__ = [
     "Strategy",
     "ExternalControlStrategy",
@@ -59,6 +63,8 @@ __all__ = [
     "list_strategies",
     "create_strategy",
     "strategy_meta",
+    "strategy_meta_by_id",
+    "resolve_display_name",
     "register_builtin",
     "load_plugins",
     "load_all",
@@ -291,8 +297,8 @@ def list_strategies() -> list[type[Strategy]]:
 
 
 def strategy_meta(cls: type[Strategy]) -> dict[str, Any]:
-    """给 Web UI 的策略元数据。"""
-    return {
+    """给 Web UI / 报告的策略元数据（含 优秀/陪练/淘汰 分级）。"""
+    meta = {
         "id": cls.id,
         "name": cls.name,
         "description": cls.description,
@@ -302,6 +308,26 @@ def strategy_meta(cls: type[Strategy]) -> dict[str, Any]:
         "doc": (cls.__doc__ or "").strip(),
         "kind": "external" if issubclass(cls, ExternalControlStrategy) else "builtin",
     }
+    # 分级目录与策略实现解耦：未登记的插件自动是「未评级」，不抛错。
+    meta.update(catalog_for(cls.id))
+    return meta
+
+
+def strategy_meta_by_id(plugin_dir: str | Path | None = None) -> dict[str, dict[str, Any]]:
+    """返回 ``{id: meta}``；可选先加载插件目录（运行期/报告补全显示名用）。"""
+    if plugin_dir:
+        try:
+            load_plugins(str(plugin_dir))
+        except Exception:  # noqa: BLE001 - 插件坏了不应影响内置策略
+            logger.warning("加载插件目录失败：%s", plugin_dir, exc_info=True)
+    ensure_builtins_loaded()
+    return {cls.id: strategy_meta(cls) for cls in list_strategies()}
+
+
+def resolve_display_name(strategy_id: str, fallback: str = "") -> str:
+    """策略当前显示名（如「陪练15」）；未注册返回 fallback/id。"""
+    meta = strategy_meta_by_id().get(str(strategy_id))
+    return str(meta.get("name")) if meta else (fallback or str(strategy_id))
 
 
 def create_strategy(spec: StrategySpec | dict[str, Any]) -> Strategy:

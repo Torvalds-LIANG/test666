@@ -8,7 +8,7 @@
 import {
   $, $$, esc, fmtNum, fmtPct, toast, icon, downloadText, confirmDialog,
 } from '../ui.js';
-import { state, presetList, strategyName } from '../state.js';
+import { state, presetList, strategyName, strategyById } from '../state.js';
 import { api, isMock } from '../api.js';
 import { emptyState, loadingRow } from '../widgets.js';
 
@@ -47,11 +47,19 @@ export class TrainingView {
         <aside class="tour-side scroll-y">
           <section class="panel">
             <div class="panel-head"><h3>${icon('trophy', 13)} 训练者</h3><span class="muted small" id="r-trainer-count"></span></div>
-            <div class="panel-body"><div class="chip-list" id="r-trainers">${trainerOptions}</div></div>
+            <div class="panel-body">
+              ${this.filterHtml('trainer')}
+              <div class="strategy-chip-list scroll-y" id="r-trainers">${trainerOptions}</div>
+              <div class="selected-summary" id="r-trainer-summary"></div>
+            </div>
           </section>
           <section class="panel">
             <div class="panel-head"><h3>${icon('target', 13)} 被训练者</h3><span class="muted small" id="r-trainee-count"></span></div>
-            <div class="panel-body"><div class="chip-list" id="r-trainees">${traineeOptions}</div></div>
+            <div class="panel-body">
+              ${this.filterHtml('trainee')}
+              <div class="strategy-chip-list scroll-y" id="r-trainees">${traineeOptions}</div>
+              <div class="selected-summary" id="r-trainee-summary"></div>
+            </div>
           </section>
           <section class="panel">
             <div class="panel-head"><h3>${icon('cpu', 13)} 实验参数</h3></div>
@@ -93,6 +101,7 @@ export class TrainingView {
     };
     this.bind(root);
     this.refreshCounts();
+    this.refreshSummaries();
     this.refreshEstimate();
     this.renderProgress();
     if (this.task) {
@@ -107,10 +116,32 @@ export class TrainingView {
     }
   }
 
+  filterHtml(kind) {
+    const cats = [
+      ['all', '全部'], ['elite', '优秀'], ['sparring', '陪练'], ['retired', '淘汰'],
+    ];
+    return `<div class="filter-tabs" data-kind="${kind}">${cats.map(([cat, label], i) =>
+      `<button type="button" class="filter-btn ${i === 0 ? 'active' : ''}" data-cat="${cat}">${label}</button>`
+    ).join('')}</div>`;
+  }
+
   chipHtml(kind, strategy) {
     const selected = (kind === 'trainer' ? this.selectedTrainers : this.selectedTrainees)
       .has(strategy.id);
-    return `<label class="chip ${selected ? 'active' : ''}"><input type="checkbox" value="${esc(strategy.id)}" ${selected ? 'checked' : ''}>${esc(strategy.name || strategy.id)}</label>`;
+    const cat = strategy.category || 'unrated';
+    const label = strategy.category_label || '未评级';
+    const alias = strategy.alias || '';
+    const tier = strategy.tier || '';
+    const desc = strategy.description || strategy.note || '';
+    return `<label class="strategy-chip cat-border-${cat} ${selected ? 'active' : ''}" data-category="${cat}" title="${esc(desc)}">
+      <input type="checkbox" value="${esc(strategy.id)}" ${selected ? 'checked' : ''}>
+      <span class="cat-badge cat-${cat}">${esc(label)}</span>
+      <span class="chip-main">
+        <span class="chip-name">${esc(strategy.name || strategy.id)}</span>
+        ${alias ? `<span class="chip-alias">${esc(alias)}</span>` : ''}
+      </span>
+      ${tier ? `<span class="chip-tier">${esc(tier)}</span>` : ''}
+    </label>`;
   }
 
   bind(root) {
@@ -118,6 +149,19 @@ export class TrainingView {
     $('#r-cancel', root)?.addEventListener('click', () => this.cancelTraining());
     $('#r-trainers', root)?.addEventListener('change', () => this.syncSelection('trainer'));
     $('#r-trainees', root)?.addEventListener('change', () => this.syncSelection('trainee'));
+    $$('.filter-tabs', root).forEach((tabs) => {
+      tabs.addEventListener('click', (event) => {
+        const btn = event.target.closest('.filter-btn');
+        if (!btn) return;
+        const kind = tabs.dataset.kind;
+        const cat = btn.dataset.cat;
+        $$('.filter-btn', tabs).forEach((b) => b.classList.toggle('active', b === btn));
+        const list = kind === 'trainer' ? $('#r-trainers', root) : $('#r-trainees', root);
+        $$('.strategy-chip', list).forEach((chip) => {
+          chip.classList.toggle('hidden', cat !== 'all' && chip.dataset.category !== cat);
+        });
+      });
+    });
     $('#r-arenas', root)?.addEventListener('change', () => this.syncArenaChips());
     $('#r-seeds', root)?.addEventListener('change', () => this.refreshEstimate());
     $('#r-workers', root)?.addEventListener('change', () => this.refreshEstimate());
@@ -128,11 +172,40 @@ export class TrainingView {
     const set = kind === 'trainer' ? this.selectedTrainers : this.selectedTrainees;
     set.clear();
     $$(`${selector} input:checked`, this.els.root).forEach((input) => set.add(input.value));
-    $$(`${selector} .chip`, this.els.root).forEach((chip) => {
+    $$(`${selector} .strategy-chip`, this.els.root).forEach((chip) => {
       chip.classList.toggle('active', Boolean(chip.querySelector('input')?.checked));
     });
     this.refreshCounts();
+    this.refreshSummaries();
     this.refreshEstimate();
+  }
+
+  refreshSummaries() {
+    const render = (el, ids) => {
+      if (!el) return;
+      if (!ids.size) {
+        el.innerHTML = '<span class="muted small">未选择策略</span>';
+        return;
+      }
+      el.innerHTML = [...ids].map((id) => {
+        const s = strategyById(id) || { id, name: id };
+        const cat = s.category || 'unrated';
+        const desc = s.description || s.note || '';
+        return `<div class="summary-item cat-border-${cat}">
+          <span class="cat-badge cat-${cat}">${esc(s.category_label || '未评级')}</span>
+          <b>${esc(s.name || id)}</b>
+          ${s.alias ? `<span class="chip-alias">${esc(s.alias)}</span>` : ''}
+          ${desc ? `<div class="summary-desc">${esc(desc)}</div>` : ''}
+        </div>`;
+      }).join('');
+    };
+    render($('#r-trainer-summary', this.els.root), this.selectedTrainers);
+    render($('#r-trainee-summary', this.els.root), this.selectedTrainees);
+  }
+
+  specFor(id) {
+    const s = strategyById(id);
+    return { id, params: {}, display_name: (s && s.name) || id };
   }
 
   syncArenaChips() {
@@ -173,8 +246,8 @@ export class TrainingView {
 
   buildBody({ demoFast = false } = {}) {
     const body = {
-      trainers: [...this.selectedTrainers],
-      trainees: [...this.selectedTrainees],
+      trainers: [...this.selectedTrainers].map((id) => this.specFor(id)),
+      trainees: [...this.selectedTrainees].map((id) => this.specFor(id)),
       seeds_per_pair: Math.max(1, Math.min(1000, Number($('#r-seeds', this.els.root)?.value) || 3)),
       max_workers: Math.max(0, Number($('#r-workers', this.els.root)?.value) || 0),
       sensor: $('#r-sensor', this.els.root)?.value || 'realistic',
@@ -319,16 +392,27 @@ export class TrainingView {
     const matches = result.matches || [];
     const trainers = result.config?.trainers || result.trainers || [];
     const trainees = result.config?.trainees || result.trainees || [];
+    const trainerMap = result.per_trainer || {};
+
+    const catBadge = (info) => {
+      const cat = info?.category || 'unrated';
+      return `<span class="cat-badge cat-${esc(cat)}">${esc(info?.category_label || '未评级')}</span>`;
+    };
+    const strategyCell = (info) => `<span class="strategy-cell">${catBadge(info)}
+      <b>${esc(info?.display_name || info?.key || '—')}</b>
+      ${info?.alias ? `<span class="chip-alias">${esc(info.alias)}</span>` : ''}
+      ${info?.id ? `<span class="mono small">${esc(info.id)}</span>` : ''}</span>`;
+
     const rows = rankings.map((row) => {
       const info = per[row.key] || {};
       const scored = info.scored || {};
       return `<tr>
         <td class="mono">${row.rank ?? '—'}</td>
-        <td><strong>${esc(row.display_name || row.key)}</strong></td>
+        <td>${strategyCell({ ...info, display_name: row.display_name || info.display_name || row.key })}</td>
         <td class="mono">${row.matches ?? 0}</td>
         <td class="mono">${row.wins ?? 0}/${row.draws ?? 0}/${row.losses ?? 0}</td>
         <td class="mono">${fmtPct(row.win_rate)}</td>
-        <td class="mono">${fmtNum(row.expected_score, 3)}</td>
+        <td class="mono"><b>${fmtNum(row.expected_score, 3)}</b></td>
         <td class="mono">${fmtPct(row.not_won_rate)}</td>
         <td class="mono">${fmtNum(info.vs_trainers?.expected_score, 3)}</td>
         <td class="mono">${fmtNum(info.vs_trainees?.expected_score, 3)}</td>
@@ -336,8 +420,47 @@ export class TrainingView {
         <td class="mono">${scored.errors ?? 0}</td>
       </tr>`;
     }).join('');
+
+    const trainerRows = trainers.map((tr) => ({ ...(trainerMap[tr.key] || {}), ...tr }))
+      .sort((a, b) => {
+        const avg = (entry) => {
+          const vals = Object.values(entry.by_trainee || {})
+            .filter((sub) => (sub.stats?.matches || 0) > 0)
+            .map((sub) => 1 - (sub.stats?.expected_score ?? 0.5));
+          return vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : 1;
+        };
+        return avg(a) - avg(b);
+      });
+    const trainerHeader = trainees.map((t) =>
+      `<th class="group" colspan="3">vs ${esc(t.display_name || t.key)}</th>`).join('');
+    const trainerSubHeader = trainees.map(() =>
+      '<th>场次</th><th>被训练者 W/D/L</th><th>被训练者期望</th>').join('');
+    const trainerBody = trainerRows.map((tr) => {
+      const cells = [`<td>${strategyCell(tr)}</td>`];
+      const vals = [];
+      trainees.forEach((t) => {
+        const sub = (tr.by_trainee || {})[t.key];
+        const stats = sub?.stats;
+        if (!stats || !stats.matches) {
+          cells.push('<td class="mono muted">—</td><td class="mono muted">—</td><td class="mono muted">—</td>');
+          return;
+        }
+        const traineeWins = stats.losses ?? 0;
+        const traineeDraws = stats.draws ?? 0;
+        const traineeLosses = stats.wins ?? 0;
+        const traineeExp = 1 - (stats.expected_score ?? 0.5);
+        vals.push(traineeExp);
+        cells.push(`<td class="mono">${stats.matches}</td>
+          <td class="mono">${traineeWins}/${traineeDraws}/${traineeLosses}</td>
+          <td class="mono"><b>${fmtNum(traineeExp, 3)}</b></td>`);
+      });
+      const avg = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : null;
+      cells.push(`<td class="mono"><b>${avg == null ? '—' : fmtNum(avg, 3)}</b></td>`);
+      return `<tr>${cells.join('')}</tr>`;
+    }).join('');
+
     const selfRows = Object.entries(self).map(([key, info]) => `<tr>
-      <td>${esc(per[key]?.display_name || key)}</td>
+      <td>${strategyCell(per[key] || { display_name: key })}</td>
       <td class="mono">${info.matches ?? 0}</td>
       <td class="mono">${info.a_wins ?? 0}</td>
       <td class="mono">${info.b_wins ?? 0}</td>
@@ -346,6 +469,7 @@ export class TrainingView {
       <td class="mono">${fmtNum(info.avg_score_a, 2)}</td>
       <td class="mono">${fmtNum(info.avg_score_b, 2)}</td>
     </tr>`).join('');
+
     const matchRows = matches.slice(0, 300).map((m) => `<tr>
       <td class="mono">${m.index ?? '—'}</td>
       <td>${esc(m.kind_label || m.kind || '—')}</td>
@@ -354,9 +478,31 @@ export class TrainingView {
       <td>${m.scored ? '计分' : '<span class="muted">自对弈·不计分</span>'}</td>
       <td>${esc(m.error || '—')}</td>
     </tr>`).join('');
+
+    const strategyCard = (info) => {
+      const cat = info.category || 'unrated';
+      return `<div class="strategy-item cat-border-${esc(cat)}">
+        <div class="strategy-head">${catBadge(info)}<b>${esc(info.display_name || info.name || info.key)}</b>
+          ${info.alias ? `<span class="chip-alias">${esc(info.alias)}</span>` : ''}
+          ${info.tier ? `<span class="chip-tier">${esc(info.tier)}</span>` : ''}
+          ${info.id ? `<span class="mono small">${esc(info.id)}</span>` : ''}</div>
+        <div class="strategy-desc">${esc(info.description || '—')}</div>
+        ${info.note ? `<div class="strategy-note">分级：${esc(info.note)}</div>` : ''}
+      </div>`;
+    };
+    const strategyDetails = `
+      <details class="strategy-details">
+        <summary>训练者策略清单与描述（${trainers.length} 个）</summary>
+        <div class="strategy-grid">${trainers.map(strategyCard).join('')}</div>
+      </details>
+      <details class="strategy-details" open>
+        <summary>被训练者策略清单与描述（${trainees.length} 个）</summary>
+        <div class="strategy-grid">${trainees.map(strategyCard).join('')}</div>
+      </details>`;
+
     el.innerHTML = `
       <section class="panel">
-        <div class="panel-head"><h3>${icon('trophy', 13)} 训练赛结果</h3></div>
+        <div class="panel-head"><h3>${icon('trophy', 13)} 训练赛结果</h3><span class="muted small">按被训练者拆分统计</span></div>
         <div class="panel-body">
           <div class="stat-cards">
             <div class="stat-card"><span class="stat-label">训练者</span><span class="stat-value mono">${trainers.length}</span></div>
@@ -366,6 +512,7 @@ export class TrainingView {
             <div class="stat-card"><span class="stat-label">自对弈（不计分）</span><span class="stat-value mono">${result.self_matches ?? '—'}</span></div>
             <div class="stat-card"><span class="stat-label">耗时</span><span class="stat-value mono">${fmtNum(result.elapsed_s, 1)}s</span></div>
           </div>
+          <div class="strategy-details-wrap">${strategyDetails}</div>
         </div>
       </section>
       <section class="panel">
@@ -378,7 +525,17 @@ export class TrainingView {
         </div>
       </section>
       <section class="panel">
-        <div class="panel-head"><h3>${icon('layers', 13)} 自对弈（分析用，不计分）</h3></div>
+        <div class="panel-head"><h3>${icon('layers', 13)} 训练者表现</h3><span class="muted small">按被训练者拆分 · 被训练者视角</span></div>
+        <div class="panel-body">
+          <p class="muted small">每个被训练者独立一组列：同一训练者对不同被训练者的成绩不再合并；训练者按“被训练者平均期望得分”升序（越难越靠前）。</p>
+          <div class="scroll"><table class="data compact trainer-breakdown"><thead>
+            <tr><th rowspan="2">训练者</th>${trainerHeader}<th rowspan="2">平均<br><span class="muted small">参考</span></th></tr>
+            <tr>${trainerSubHeader}</tr>
+          </thead><tbody>${trainerBody || '<tr><td colspan="10">无训练者数据</td></tr>'}</tbody></table></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h3>${icon('pulse', 13)} 自对弈（分析用，不计分）</h3></div>
         <div class="panel-body">
           <div class="scroll"><table class="data compact"><thead><tr>
             <th>被训练者</th><th>场次</th><th>A 胜</th><th>B 胜</th><th>平</th><th>错误</th><th>平均 A 分</th><th>平均 B 分</th>

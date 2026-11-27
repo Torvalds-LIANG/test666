@@ -125,9 +125,9 @@ export function strategyOptions(strategies, selectedId) {
   return (strategies || [])
     .map(
       (s) =>
-        `<option value="${esc(s.id)}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.name || s.id)}${
-          s.kind === 'external' ? '（真人）' : ''
-        }</option>`
+        `<option value="${esc(s.id)}" ${s.id === selectedId ? 'selected' : ''}>${
+          s.category_short ? `[${esc(s.category_short)}] ` : ''
+        }${esc(s.name || s.id)}${s.kind === 'external' ? '（真人）' : ''}</option>`
     )
     .join('');
 }

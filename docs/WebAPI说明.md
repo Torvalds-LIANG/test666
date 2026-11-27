@@ -181,7 +181,9 @@ close_server(server)                             # 幂等，可重复调用
   "version": "1.0.0",
   "project_root": "C:/Users/xxx/Documents/lite3-arena-lab",
   "strategies": [
-    {"id": "hold_center", "name": "守中", "description": "…", "tags": [],
+    {"id": "hold_center", "name": "陪练6", "description": "…", "tags": [],
+     "category": "sparring", "category_label": "陪练", "tier": "中",
+     "alias": "中心守位", "note": "中心龟缩：强强赛 0 胜 28 负…",
      "params": [{"key": "aggression", "label": "激进度", "type": "float",
                  "default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
                  "choices": null, "description": ""}],
@@ -565,8 +567,15 @@ GET /api/training/<id>
 - 自对弈 `scored=false`，不计入 `rankings` / 期望得分；`self_matches` 单独统计。
 - 子进程命令：`python -m lite3_arena training --config <training_config.json>
   --out <out> --progress-file <progress>`。
-- 结果文件：`result.json`、`report.html`、`matches.csv`、`summary.csv`；
-  回放位于 `<out>/replays/`（开启 `save_replays` 时）。
+- 结果文件：`result.json`、`report.html`、`matches.csv`、`summary.csv`、
+  `trainers_by_trainee.csv`（v1.5）；回放位于 `<out>/replays/`（开启 `save_replays` 时）。
+- `config.trainers/trainees` 与结果条目包含 `display_name`、`alias`、`description`、
+  `category`、`tier` —— 即使请求只传字符串 id，服务端也会从策略注册表补全，
+  保证报告里的名称与选择列表一致（v1.5）。
+- `per_trainer[key]` 新增 `by_trainee`：`{trainee_key: {matches, stats}}`，
+  训练者数据按不同被训练者拆分；原 `stats` 仍保留为合计，兼容旧消费方。
+- HTML 报告升级为锦标赛同款：配置/策略描述、总览卡片、期望得分图、
+  训练者×被训练者热力图；所有宽表在 `.table-wrap` 内横向滚动（v1.5）。
 
 ## 7. 缺陷搜索（bug 搜索）
 

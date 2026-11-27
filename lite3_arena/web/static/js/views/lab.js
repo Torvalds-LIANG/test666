@@ -272,7 +272,10 @@ export class LabView {
     const desc = $(`#lab-desc-${index}`, root);
     if (desc) {
       desc.innerHTML = strat
-        ? `<div class="strategy-desc-head"><b>${esc(strat.name)}</b>
+        ? `<div class="strategy-desc-head">
+             <span class="cat-badge cat-${esc(strat.category || 'unrated')}">${esc(strat.category_label || '未评级')}</span>
+             <b>${esc(strat.name)}</b>
+             ${strat.alias ? `<span class="tag tag-soft">${esc(strat.alias)}</span>` : ''}
              <span class="tag">${esc(strat.id)}</span>
              ${(strat.tags || []).map((t) => `<span class="tag tag-soft">${esc(t)}</span>`).join('')}
              ${isHumanStrategy(strat.id) ? '<span class="tag tag-accent">真人</span>' : ''}

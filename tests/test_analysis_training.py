@@ -159,3 +159,51 @@ def test_training_report_files(tmp_path: Path):
     assert result["scored_matches"] == 10
     assert result["self_matches"] == 4
     assert "自对弈" in path.read_text(encoding="utf-8")
+
+
+def test_trainer_stats_split_by_trainee(tmp_path: Path):
+    report = run_training(_cfg(tmp_path), inline=True)
+    for trainer_key in ("教练A", "教练B"):
+        entry = report.per_trainer[trainer_key]
+        assert set(entry["by_trainee"]) == {"学员A", "学员B"}
+        assert sum(sub["stats"]["matches"] for sub in entry["by_trainee"].values()) == entry["stats"]["matches"]
+        for sub in entry["by_trainee"].values():
+            assert sub["stats"]["matches"] == 2  # 2 seeds
+    # 旧字段保留（总表），新字段按被训练者拆分
+    assert report.per_trainer["教练A"]["stats"]["matches"] == 4
+
+
+def test_builtin_training_uses_display_names_and_descriptions(tmp_path: Path):
+    cfg = TrainingConfig(
+        trainers=(StrategySpec("edge_guard"), StrategySpec("kimi_guard")),
+        trainees=(StrategySpec("qoder_patient"),),
+        seeds_per_pair=1,
+        arena_ids=("square_3m",),
+        out_dir=str(tmp_path / "builtin"),
+        engine_factory="mock",
+    )
+    report = run_training(cfg, inline=True)
+    trainer = report.config["trainers"][0]
+    assert trainer["display_name"] == "陪练2"
+    assert trainer["alias"] == "边界安全"
+    assert trainer["category"] == "elite"
+    assert trainer["tier"] == "B"
+    assert trainer["description"].startswith("始终与边界保持安全距离")
+    trainee = report.config["trainees"][0]
+    assert trainee["display_name"] == "陪练24"
+    assert trainee["alias"] == "Qoder·耐心驱赶"
+    assert trainee["description"]
+
+    path = write_training_report(report, tmp_path / "builtin")
+    html = path.read_text(encoding="utf-8")
+    # 名称与选择列表一致（显示名 + 原名称 + id），描述与分级徽章都在
+    assert "陪练2" in html and "边界安全" in html and "edge_guard" in html
+    assert "陪练24" in html and "Qoder·耐心驱赶" in html
+    assert "优秀" in html and "cat-badge" in html
+    assert "按被训练者拆分" in html and "trainer-breakdown" in html
+    assert "训练者策略清单与描述" in html
+    # 宽表都套了滚动容器，避免表格把页面撑歪
+    assert html.count('class="table-wrap"') >= 3
+    assert (tmp_path / "builtin" / "trainers_by_trainee.csv").is_file()
+    rows = (tmp_path / "builtin" / "trainers_by_trainee.csv").read_text(encoding="utf-8-sig")
+    assert "trainee_expected" in rows and "陪练24" in rows

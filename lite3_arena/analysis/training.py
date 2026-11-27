@@ -37,7 +37,15 @@ from typing import Any, Callable, Mapping, Sequence
 
 from lite3_arena import PLUGINS_DIR, RESULTS_DIR
 from lite3_arena.analysis import metrics as _metrics
-from lite3_arena.analysis.report import _CSS, _esc, _fmt, _pct
+from lite3_arena.analysis.report import (
+    _CSS,
+    _esc,
+    _fig_to_base64,
+    _fmt,
+    _pct,
+    _plt,
+    _t,
+)
 from lite3_arena.analysis.tournament import (
     _coerce_strategy_spec,
     _default_arena_pool,
@@ -472,24 +480,59 @@ def _default_out_dir() -> Path:
     return candidate
 
 
+def _strategy_registry(plugin_dir: str = "") -> dict[str, dict[str, Any]]:
+    """策略元数据（内置 + 插件）；失败时退回空表，不阻断训练。"""
+    try:
+        from lite3_arena.strategies.base import strategy_meta_by_id
+        return strategy_meta_by_id(plugin_dir or str(PLUGINS_DIR / "strategies"))
+    except Exception:  # noqa: BLE001
+        logger.warning("读取策略元数据失败，报告将冻结配置里的名称", exc_info=True)
+        return {}
+
+
+def _enrich_specs(specs: Sequence[StrategySpec],
+                  meta: Mapping[str, Mapping[str, Any]]) -> tuple[StrategySpec, ...]:
+    """把 ``display_name=id`` 的 spec 补成策略当前显示名（如「陪练15」）。"""
+    out: list[StrategySpec] = []
+    for spec in specs:
+        entry = meta.get(spec.id) or {}
+        name = spec.display_name
+        if (not name or name == spec.id) and entry.get("name"):
+            name = str(entry["name"])
+        out.append(StrategySpec(id=spec.id, params=dict(spec.params),
+                                display_name=name or spec.id))
+    return tuple(out)
+
+
+def _spec_extra(meta: Mapping[str, Mapping[str, Any]], strategy_id: str) -> dict[str, Any]:
+    entry = meta.get(strategy_id) or {}
+    return {key: entry[key] for key in
+            ("description", "category", "category_label", "tier", "alias", "note")
+            if entry.get(key)}
+
+
 def _resolved_config_payload(
     cfg: TrainingConfig, training_id: str, strategies: Sequence[StrategySpec],
     keys: Sequence[str], names: Mapping[str, str], arenas: Sequence[ArenaSpec],
     sensors: Sequence[SensorProfile], rules: RulesConfig, spawn: SpawnConfig,
     robot: RobotProfile, out_dir: Path, total_matches: int, pair_count: int,
+    meta: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    meta = meta or {}
     trainer_count = len(cfg.trainers)
     return {
         "training_id": training_id,
         "schema_version": SCHEMA_TRAINING,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "trainers": [
-            {"key": keys[i], "display_name": names.get(keys[i], keys[i]), **to_dict(spec)}
+            {"key": keys[i], "display_name": names.get(keys[i], keys[i]), **to_dict(spec),
+             **_spec_extra(meta, spec.id)}
             for i, spec in enumerate(cfg.trainers)
         ],
         "trainees": [
-            {"key": keys[trainer_count + i], "display_name": names.get(keys[trainer_count + i], keys[trainer_count + i]),
-             **to_dict(spec)}
+            {"key": keys[trainer_count + i],
+             "display_name": names.get(keys[trainer_count + i], keys[trainer_count + i]),
+             **to_dict(spec), **_spec_extra(meta, spec.id)}
             for i, spec in enumerate(cfg.trainees)
         ],
         "seeds_per_pair": cfg.seeds_per_pair,
@@ -530,8 +573,12 @@ def run_training(
     if replay_dir is not None:
         replay_dir.mkdir(parents=True, exist_ok=True)
 
+    meta = _strategy_registry(cfg.plugin_dir)
+    cfg.trainers = _enrich_specs(cfg.trainers, meta)
+    cfg.trainees = _enrich_specs(cfg.trainees, meta)
     strategies = tuple(cfg.trainers) + tuple(cfg.trainees)
     keys, names = _strategy_keys(strategies)
+    id_by_key = {key: spec.id for key, spec in zip(keys, strategies)}
     arenas = _default_arena_pool() if not cfg.arena_ids else [resolve_arena_spec(a) for a in cfg.arena_ids]
     if not arenas:
         raise ValueError("场地池为空：arena_ids 未给出且默认场地池不可用")
@@ -549,7 +596,7 @@ def run_training(
     total_matches = len(tasks)
     config_payload = _resolved_config_payload(
         cfg, training_id, strategies, keys, names, arenas, sensors, rules, spawn,
-        robot, out_dir, total_matches, len(pairs),
+        robot, out_dir, total_matches, len(pairs), meta=meta,
     )
     try:
         (out_dir / "config.json").write_text(
@@ -576,8 +623,10 @@ def run_training(
     per_trainee: dict[str, dict[str, Any]] = {
         key: {
             "key": key,
+            "id": id_by_key.get(key, ""),
             "display_name": names.get(key, key),
             "role": "trainee",
+            **_spec_extra(meta, id_by_key.get(key, "")),
             "matches_total": 0,
             "scored_matches": 0,
             "self_matches": 0,
@@ -589,8 +638,21 @@ def run_training(
         for key in trainee_keys
     }
     per_trainer: dict[str, dict[str, Any]] = {
-        key: {"key": key, "display_name": names.get(key, key), "role": "trainer",
-              "matches": 0, "stats": _new_stats()}
+        key: {
+            "key": key,
+            "id": id_by_key.get(key, ""),
+            "display_name": names.get(key, key),
+            "role": "trainer",
+            **_spec_extra(meta, id_by_key.get(key, "")),
+            "matches": 0,
+            "stats": _new_stats(),
+            # 关键：训练者的数据按「不同被训练者」分开统计，而不是混在一起
+            "by_trainee": {
+                tkey: {"key": tkey, "display_name": names.get(tkey, tkey),
+                       "matches": 0, "stats": _new_stats()}
+                for tkey in trainee_keys
+            },
+        }
         for key in trainer_keys
     }
     matrix: dict[str, dict[str, dict[str, Any]]] = {
@@ -707,17 +769,30 @@ def run_training(
                 if 0 <= trainer_index < len(trainer_keys):
                     trainer_key = trainer_keys[trainer_index]
                     trainer_side = 0 if a_key == trainer_key else 1
-                    per_trainer[trainer_key]["matches"] += 1
-                    per_trainer[trainer_key]["stats"] = _update_stats(
-                        per_trainer[trainer_key]["stats"], summary, trainer_side)
+                    entry = per_trainer[trainer_key]
+                    entry["matches"] += 1
+                    entry["stats"] = _update_stats(entry["stats"], summary, trainer_side)
+                    # 同一个训练者 vs 不同被训练者：分桶统计
+                    if trainee_keys_in_match:
+                        sub = entry["by_trainee"].get(trainee_keys_in_match[0])
+                        if sub is not None:
+                            sub["matches"] += 1
+                            sub["stats"] = _update_stats(sub["stats"], summary, trainer_side)
         matches.append(record)
 
     finalized_trainees: dict[str, dict[str, Any]] = {}
     for key, entry in per_trainee.items():
         finalized_trainees[key] = {
             "key": key,
+            "id": entry.get("id", ""),
             "display_name": entry["display_name"],
             "role": "trainee",
+            "description": entry.get("description", ""),
+            "alias": entry.get("alias", ""),
+            "category": entry.get("category", "unrated"),
+            "category_label": entry.get("category_label", "未评级"),
+            "tier": entry.get("tier", ""),
+            "note": entry.get("note", ""),
             "matches_total": entry["matches_total"],
             "scored_matches": entry["scored_matches"],
             "self_matches": entry["self_matches"],
@@ -732,16 +807,23 @@ def run_training(
                 if entry["self_play"]["matches"] else 0.0,
             },
         }
-    finalized_trainers = {
-        key: {**entry, "stats": _finalize_stats(entry["stats"])}
-        for key, entry in per_trainer.items()
-    }
+    finalized_trainers = {}
+    for key, entry in per_trainer.items():
+        row = {**entry, "stats": _finalize_stats(entry["stats"])}
+        row["by_trainee"] = {
+            tkey: {**sub, "stats": _finalize_stats(sub["stats"])}
+            for tkey, sub in (entry.get("by_trainee") or {}).items()
+        }
+        finalized_trainers[key] = row
     for row in matrix.values():
         for cell in row.values():
             cell["stats"] = _finalize_stats(cell["stats"])
     rankings = sorted(
         (
             {"key": key, "display_name": info["display_name"],
+             "category": info.get("category", "unrated"),
+             "category_label": info.get("category_label", "未评级"),
+             "tier": info.get("tier", ""),
              "matches": info["scored_matches"],
              "self_matches": info["self_matches"],
              "expected_score": info["scored"]["expected_score"],
@@ -802,6 +884,241 @@ def _scene_label(summary: Mapping[str, Any], kind: str, trainee_keys: Sequence[s
 # ===========================================================================
 # 报告
 # ===========================================================================
+_CAT_COLORS = {
+    "elite": "#2e7d32",
+    "sparring": "#1565c0",
+    "retired": "#78909c",
+    "tool": "#8e24aa",
+    "example": "#8d6e63",
+    "unrated": "#9e9e9e",
+}
+
+_TRAINING_CSS = """
+.cat-badge { display:inline-block; padding:1px 7px; border-radius:999px; color:#fff;
+  font-size:11px; font-weight:700; letter-spacing:.4px; vertical-align:middle; }
+.cat-elite { background:#2e7d32; }
+.cat-sparring { background:#1565c0; }
+.cat-retired { background:#78909c; }
+.cat-tool { background:#8e24aa; }
+.cat-example { background:#8d6e63; }
+.cat-unrated { background:#9e9e9e; }
+.strategy-cell .cat-badge { margin-right:6px; }
+.strategy-cell .alias { color:#486581; font-size:12px; margin-left:2px; }
+.strategy-cell .sid { color:#829ab1; font-size:11px; margin-left:4px; }
+.strategy-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
+  gap:10px; margin:10px 0 4px; }
+.strategy-item { border:1px solid #e4e7eb; border-left:4px solid #9e9e9e; border-radius:8px;
+  padding:9px 12px; background:#fbfcfe; }
+.strategy-item.cat-elite { border-left-color:#2e7d32; }
+.strategy-item.cat-sparring { border-left-color:#1565c0; }
+.strategy-item.cat-retired { border-left-color:#78909c; }
+.strategy-item.cat-tool, .strategy-item.cat-example, .strategy-item.cat-unrated { border-left-color:#9e9e9e; }
+.strategy-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.strategy-name { font-weight:700; color:#102a43; }
+.strategy-alias { color:#486581; font-size:12.5px; }
+.strategy-id { color:#829ab1; font-size:11px; }
+.strategy-tier { margin-left:auto; color:#1f4e79; font-size:11px; border:1px solid #cbd6e2;
+  border-radius:999px; padding:0 6px; }
+.strategy-desc { color:#334e68; font-size:12.5px; margin-top:5px; line-height:1.55; }
+.strategy-note { color:#829ab1; font-size:11.5px; margin-top:3px; }
+.table-wrap { overflow-x:auto; margin:8px 0 4px; }
+.table-wrap table { min-width:640px; }
+table.data td { vertical-align:middle; }
+table.data th { white-space:nowrap; }
+table.data td.num { white-space:nowrap; }
+table.data.matrix-table { border-collapse:separate; border-spacing:0; }
+table.data.matrix-table th, table.data.matrix-table td { border:1px solid #e4e7eb; text-align:center;
+  padding:5px 7px; font-size:12px; }
+table.data.matrix-table tbody th { text-align:left; background:#f7fafc; white-space:nowrap; }
+table.data.matrix-table tbody tr:nth-child(even) td { background:#fbfcfe; }
+.charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:16px; }
+.charts figure { margin:0; }
+.charts img { width:100%; height:auto; }
+.trainer-breakdown th.group { text-align:center; border-bottom:1px solid #d9e2ec; }
+.trainer-breakdown td.sub { color:#486581; }
+details.strategy-details { margin:10px 0 6px; }
+details.strategy-details > summary { cursor:pointer; color:#1f6feb; font-weight:600; }
+.kv-table th { width:140px; }
+@media print {
+  .table-wrap { overflow: visible; }
+  table.data { font-size: 9px; }
+  table.data th, table.data td { padding: 3px 4px; }
+  .strategy-cell .alias, .strategy-cell .sid { display: none; }
+  .cat-badge { font-size: 8px; padding: 0 4px; }
+  .charts { grid-template-columns: 1fr; }
+  .charts img { max-height: 360px; width: auto; max-width: 100%; }
+  .chart-breakdown, .matrix-section { display: none; }
+  section { break-inside: avoid-page; }
+}
+"""
+
+
+def _cat_badge(info: Mapping[str, Any]) -> str:
+    category = str(info.get("category") or "unrated")
+    label = str(info.get("category_label") or "未评级")
+    return f'<span class="cat-badge cat-{_esc(category)}">{_esc(label)}</span>'
+
+
+def _strategy_label(info: Mapping[str, Any], *, show_id: bool = True) -> str:
+    name = info.get("display_name") or info.get("key") or "—"
+    alias = info.get("alias") or ""
+    sid = info.get("id") or ""
+    parts = [f"<b>{_esc(name)}</b>"]
+    if alias:
+        parts.append(f'<span class="alias">{_esc(alias)}</span>')
+    if show_id and sid:
+        parts.append(f'<span class="sid mono">{_esc(sid)}</span>')
+    return " ".join(parts)
+
+
+def _strategy_item(info: Mapping[str, Any]) -> str:
+    category = str(info.get("category") or "unrated")
+    tier = info.get("tier") or ""
+    return f"""<div class="strategy-item cat-{_esc(category)}">
+  <div class="strategy-head">{_cat_badge(info)}
+    <span class="strategy-name">{_esc(info.get('display_name') or info.get('key') or '—')}</span>
+    <span class="strategy-alias">{_esc(info.get('alias') or '')}</span>
+    <span class="strategy-id mono">{_esc(info.get('id') or '')}</span>
+    {f'<span class="strategy-tier">{_esc(tier)}</span>' if tier else ''}
+  </div>
+  <div class="strategy-desc">{_esc(info.get('description') or '—')}</div>
+  {f'<div class="strategy-note">分级：{_esc(info.get("note"))}</div>' if info.get('note') else ''}
+</div>"""
+
+
+def _strategy_section(result: TrainingResult) -> str:
+    cfg = result.config or {}
+    trainers = list(cfg.get("trainers") or result.trainers or ())
+    trainees = list(cfg.get("trainees") or result.trainees or ())
+    return f"""<details class="strategy-details">
+  <summary>训练者策略清单与描述（{len(trainers)} 个，点击展开）</summary>
+  <div class="strategy-grid">{''.join(_strategy_item(t) for t in trainers)}</div>
+</details>
+<details class="strategy-details" open>
+  <summary>被训练者策略清单与描述（{len(trainees)} 个）</summary>
+  <div class="strategy-grid">{''.join(_strategy_item(t) for t in trainees)}</div>
+</details>"""
+
+
+def _rules_label(raw: Any) -> str:
+    if not isinstance(raw, Mapping):
+        return _esc(str(raw))
+    return _esc(
+        f"接触={raw.get('contact_mode', '—')}，边界={raw.get('boundary_mode', '—')}，"
+        f"回合数={raw.get('rounds', '—')}，每回合={raw.get('round_seconds', '—')}s，"
+        f"超时={raw.get('timeout_outcome', '—')}"
+    )
+
+
+def _config_section(result: TrainingResult) -> str:
+    cfg = result.config or {}
+    arenas = "、".join(
+        f"{a.get('id')}" + (f"（{a.get('name')}）" if a.get("name") else "")
+        for a in (cfg.get("arenas") or [])
+    ) or "默认场地池"
+    sensors = "、".join(s.get("id", "?") for s in (cfg.get("sensors") or [])) or "realistic"
+    robot = cfg.get("robot") or {}
+    robot_label = robot.get("name") or robot.get("id") or "lite3_factory"
+    return f"""<section>
+  <h2>实验配置</h2>
+  <table class="kv">
+    <tr><th>训练赛 ID</th><td>{_esc(result.training_id or cfg.get('training_id') or '—')}</td>
+        <th>生成时间</th><td>{_esc(result.generated_at or '—')}</td></tr>
+    <tr><th>训练者 / 被训练者</th><td>{len(result.trainers)} / {len(result.trainees)} 个</td>
+        <th>总场次</th><td>{result.total_matches}（完成 {result.completed_matches}）</td></tr>
+    <tr><th>每对种子数</th><td>{cfg.get('seeds_per_pair', '—')}</td>
+        <th>种子基数</th><td>{cfg.get('seed_base', '—')}</td></tr>
+    <tr><th>场地池</th><td colspan="3">{_esc(arenas)}</td></tr>
+    <tr><th>感知档案</th><td>{_esc(sensors)}</td>
+        <th>机器人档案</th><td>{_esc(robot_label)}</td></tr>
+    <tr><th>规则</th><td colspan="3">{_rules_label(cfg.get('rules'))}</td></tr>
+    <tr><th>出生点</th><td>{_esc((cfg.get('spawn') or {}).get('mode', 'symmetric'))}</td>
+        <th>后端 / 并行度</th><td>{_esc(cfg.get('backend', 'planar'))} / {cfg.get('max_workers', 0)}</td></tr>
+    <tr><th>输出目录</th><td colspan="3" class="mono small">{_esc(result.out_dir)}</td></tr>
+  </table>
+  {_strategy_section(result)}
+</section>"""
+
+
+def _chart_expected(result: TrainingResult) -> str:
+    plt = _plt()
+    rows = list(result.rankings)
+    if not rows:
+        return ""
+    rows = sorted(rows, key=lambda r: float(r.get("expected_score") or 0.0))
+    labels = [str((result.per_trainee.get(r["key"]) or {}).get("alias")
+                  or r.get("display_name") or r["key"]) for r in rows]
+    values = [float(r.get("expected_score") or 0.0) for r in rows]
+    colors = [_CAT_COLORS.get(str(r.get("category") or "unrated"), "#9e9e9e") for r in rows]
+    fig, ax = plt.subplots(figsize=(7.4, max(2.0, 0.52 * len(rows) + 1.7)))
+    bars = ax.barh(labels, values, color=colors, height=0.58)
+    ax.axvline(0.5, color="#9e9e9e", linestyle="--", linewidth=1)
+    ax.set_xlim(0.0, 1.0)
+    ax.set_xlabel(_t("期望得分（胜=1，平=0.5，负=0；虚线=不输基准 0.5）",
+                     "Expected score (win=1, draw=.5; dashed=0.5)"))
+    ax.set_title(_t("被训练者期望得分", "Trainee expected score"), fontsize=13)
+    for bar, value in zip(bars, values):
+        ax.text(min(0.98, value + 0.012), bar.get_y() + bar.get_height() / 2.0,
+                f"{value:.3f}", va="center", fontsize=9)
+    ax.grid(axis="x", alpha=0.25)
+    fig.tight_layout()
+    return _fig_to_base64(fig)
+
+
+def _chart_trainer_breakdown(result: TrainingResult) -> str:
+    """训练者 × 被训练者热力图（值=被训练者对该训练者的期望得分）。"""
+    plt = _plt()
+    import numpy as np
+
+    trainees = list(result.per_trainee.values())
+    trainers = _sorted_trainers(result)
+    if not trainees or not trainers:
+        return ""
+    data = np.full((len(trainers), len(trainees)), np.nan)
+    for i, trainer in enumerate(trainers):
+        for j, trainee in enumerate(trainees):
+            sub = (trainer.get("by_trainee") or {}).get(trainee["key"]) or {}
+            stats = sub.get("stats") or {}
+            if int(stats.get("matches", 0) or 0) > 0:
+                data[i, j] = 1.0 - float(stats.get("expected_score", 0.5))
+    fig, ax = plt.subplots(figsize=(max(4.6, 0.9 * len(trainees) + 3.2),
+                                    max(4.0, min(8.6, 0.30 * len(trainers) + 1.8))))
+    cmap = plt.get_cmap("RdYlGn").with_extremes(bad="#eeeeee")
+    image = ax.imshow(data, cmap=cmap, vmin=0.0, vmax=1.0, aspect="auto")
+    ax.set_xticks(range(len(trainees)))
+    ax.set_xticklabels([str(t.get("display_name") or t["key"]) for t in trainees], fontsize=9)
+    ax.set_yticks(range(len(trainers)))
+    ax.set_yticklabels([str(t.get("display_name") or t["key"]) for t in trainers], fontsize=6.8)
+    ax.set_xlabel(_t("被训练者（列）", "Trainee (column)"))
+    ax.set_ylabel(_t("训练者（行，最难在前）", "Trainer (row, hardest first)"))
+    ax.set_title(_t("训练者 × 被训练者：被训练者期望得分", "Trainee expected score by trainer"), fontsize=12)
+    for i in range(len(trainers)):
+        for j in range(len(trainees)):
+            if np.isnan(data[i, j]):
+                ax.text(j, i, "—", ha="center", va="center", color="#9e9e9e", fontsize=8)
+                continue
+            value = float(data[i, j])
+            ax.text(j, i, f"{value:.2f}", ha="center", va="center", fontsize=8,
+                    color="black" if 0.25 <= value <= 0.75 else "white")
+    colorbar = fig.colorbar(image, ax=ax, fraction=0.04, pad=0.03)
+    colorbar.set_label(_t("被训练者期望得分", "Trainee expected score"))
+    fig.tight_layout()
+    return _fig_to_base64(fig)
+
+
+def _sorted_trainers(result: TrainingResult) -> list[dict[str, Any]]:
+    """训练者按“被训练者对其平均期望得分”升序（越难越靠前）。"""
+    def key(entry: Mapping[str, Any]) -> tuple:
+        vals = []
+        for sub in (entry.get("by_trainee") or {}).values():
+            stats = sub.get("stats") or {}
+            if int(stats.get("matches", 0) or 0) > 0:
+                vals.append(1.0 - float(stats.get("expected_score", 0.5)))
+        avg = sum(vals) / len(vals) if vals else 1.0
+        return (avg, str(entry.get("key") or ""))
+    return sorted(result.per_trainer.values(), key=key)
+
+
 def _rank_rows(result: TrainingResult) -> str:
     rows = []
     for item in result.rankings:
@@ -809,11 +1126,14 @@ def _rank_rows(result: TrainingResult) -> str:
         rows.append(
             "<tr>"
             f"<td class='num'>{item['rank']}</td>"
-            f"<td>{_esc(item['display_name'])}</td>"
+            f"<td class='strategy-cell'>{_cat_badge(info)}"
+            f"<b>{_esc(item['display_name'])}</b>"
+            f"<span class='alias'>{_esc(info.get('alias') or '')}</span>"
+            f"<span class='sid mono'>{_esc(info.get('id') or '')}</span></td>"
             f"<td class='num'>{item['matches']}</td>"
             f"<td class='num'>{item['wins']}/{item['draws']}/{item['losses']}</td>"
             f"<td class='num'>{_pct(item['win_rate'])}</td>"
-            f"<td class='num'>{_fmt(item['expected_score'], 3)}</td>"
+            f"<td class='num'><b>{_fmt(item['expected_score'], 3)}</b></td>"
             f"<td class='num'>{_pct(item['not_won_rate'])}</td>"
             f"<td class='num'>{_fmt(info['vs_trainers']['expected_score'], 3)}</td>"
             f"<td class='num'>{_fmt(info['vs_trainees']['expected_score'], 3)}</td>"
@@ -824,12 +1144,57 @@ def _rank_rows(result: TrainingResult) -> str:
     return "".join(rows) or "<tr><td colspan='11'>无数据</td></tr>"
 
 
+def _trainer_rows(result: TrainingResult) -> str:
+    """训练者 × 被训练者：一行一个训练者，每个被训练者独立一组列。"""
+    trainees = list(result.per_trainee.values())
+    trainers = _sorted_trainers(result)
+    if not trainers:
+        return "<tr><td colspan='6'>无训练者数据</td></tr>"
+    trainee_header = "".join(
+        f"<th class='group' colspan='3'>vs {_esc(t.get('display_name') or t['key'])}</th>"
+        for t in trainees
+    )
+    sub_header = "".join("<th>场次</th><th>被训练者 W/D/L</th><th>被训练者期望</th>"
+                         for _ in trainees)
+    rows = []
+    for trainer in trainers:
+        cells = [
+            f"<td class='strategy-cell'>{_cat_badge(trainer)}<b>{_esc(trainer.get('display_name'))}</b>"
+            f"<span class='alias'>{_esc(trainer.get('alias') or '')}</span>"
+            f"<span class='sid mono'>{_esc(trainer.get('id') or '')}</span></td>"
+        ]
+        vals = []
+        for trainee in trainees:
+            sub = (trainer.get("by_trainee") or {}).get(trainee["key"]) or {}
+            stats = sub.get("stats") or {}
+            n = int(stats.get("matches", 0) or 0)
+            if n:
+                wins = int(stats.get("losses", 0) or 0)   # 训练者负 = 被训练者胜
+                draws = int(stats.get("draws", 0) or 0)
+                losses = int(stats.get("wins", 0) or 0)   # 训练者胜 = 被训练者负
+                exp_t = 1.0 - float(stats.get("expected_score", 0.5))
+                vals.append(exp_t)
+                cells.append(f"<td class='num'>{n}</td>"
+                             f"<td class='num'>{wins}/{draws}/{losses}</td>"
+                             f"<td class='num'><b>{_fmt(exp_t, 3)}</b></td>")
+            else:
+                cells.append("<td class='num muted'>—</td><td class='num muted'>—</td>"
+                             "<td class='num muted'>—</td>")
+        total = f"{_fmt(sum(vals) / len(vals), 3)}" if vals else "—"
+        cells.append(f"<td class='num'><b>{total}</b></td>")
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    return ("<table class='data trainer-breakdown'><thead>"
+            "<tr><th rowspan='2'>训练者</th>" + trainee_header + "<th rowspan='2'>平均<br><span class='muted small'>（参考）</span></th></tr>"
+            "<tr>" + sub_header + "</tr></thead><tbody>"
+            + "".join(rows) + "</tbody></table>")
+
+
 def _self_rows(result: TrainingResult) -> str:
     rows = []
     for key, info in result.self_play.items():
         rows.append(
             "<tr>"
-            f"<td>{_esc(result.per_trainee[key]['display_name'])}</td>"
+            f"<td class='strategy-cell'>{_strategy_label(result.per_trainee[key])}</td>"
             f"<td class='num'>{info['matches']}</td>"
             f"<td class='num'>{info['a_wins']}</td>"
             f"<td class='num'>{info['b_wins']}</td>"
@@ -842,33 +1207,22 @@ def _self_rows(result: TrainingResult) -> str:
     return "".join(rows) or "<tr><td colspan='8'>无自对弈</td></tr>"
 
 
-def _trainer_rows(result: TrainingResult) -> str:
-    rows = []
-    for key, info in result.per_trainer.items():
-        stats = info["stats"]
-        rows.append(
-            "<tr>"
-            f"<td>{_esc(info['display_name'])}</td>"
-            f"<td class='num'>{stats['matches']}</td>"
-            f"<td class='num'>{stats['wins']}/{stats['draws']}/{stats['losses']}</td>"
-            f"<td class='num'>{_pct(stats['win_rate'])}</td>"
-            f"<td class='num'>{_fmt(stats['expected_score'], 3)}</td>"
-            f"<td class='num'>{_pct(stats['not_won_rate'])}</td>"
-            "</tr>"
-        )
-    return "".join(rows) or "<tr><td colspan='6'>无训练者数据</td></tr>"
-
-
 def _matrix_rows(result: TrainingResult) -> str:
-    opponents = [*result.per_trainer.keys(), *result.per_trainee.keys()]
-    header = "".join(f"<th>{_esc(result.per_trainer.get(k, result.per_trainee.get(k, {})).get('display_name', k))}</th>" for k in opponents)
+    trainers = _sorted_trainers(result)
+    trainees = list(result.per_trainee.values())
+    opponents = [*trainers, *trainees]
+    header = "".join(
+        f"<th title='{_esc(o.get('id') or '')}'>{_esc(o.get('display_name') or o['key'])}</th>"
+        for o in opponents
+    )
     rows = []
-    for tkey, info in result.per_trainee.items():
+    for trainee in trainees:
         cells = []
-        for okey in opponents:
-            cell = result.matrix.get(tkey, {}).get(okey) or {}
+        for opp in opponents:
+            okey = opp["key"]
+            cell = result.matrix.get(trainee["key"], {}).get(okey) or {}
             stats = cell.get("stats") or {}
-            if okey == tkey:
+            if okey == trainee["key"]:
                 cells.append("<td class='num'><span class='muted'>自对弈·不计分</span></td>")
             elif stats.get("matches"):
                 cells.append(
@@ -877,14 +1231,32 @@ def _matrix_rows(result: TrainingResult) -> str:
                 )
             else:
                 cells.append("<td class='num muted'>—</td>")
-        rows.append(f"<tr><td>{_esc(info['display_name'])}</td>{''.join(cells)}</tr>")
-    return (
-        "<table class='data'><thead><tr><th>被训练者 \\ 对手</th>"
-        + header
-        + "</tr></thead><tbody>"
-        + "".join(rows)
-        + "</tbody></table>"
-    )
+        rows.append(f"<tr><th>{_strategy_label(trainee)}</th>{''.join(cells)}</tr>")
+    return ("<div class='table-wrap'><table class='data matrix-table'><thead><tr>"
+            "<th>被训练者 \\ 对手</th>" + header + "</tr></thead><tbody>"
+            + "".join(rows) + "</tbody></table></div>")
+
+
+def _match_rows(result: TrainingResult) -> str:
+    rows = []
+    for item in result.matches[:500]:
+        result_label = {"win": "胜", "draw": "平", "loss": "负", "error": "错误"}.get(
+            _metrics.victim_result(item, 0), "—")
+        replay = (f"<a href=\"{_esc(item.get('replay_path'))}\">回放</a>"
+                  if item.get("replay_path") else "")
+        rows.append(
+            "<tr>"
+            f"<td class='num'>{_esc(item['index'])}</td>"
+            f"<td>{_esc(item['kind_label'])}</td>"
+            f"<td>{_esc(item['a_name'])} vs {_esc(item['b_name'])}</td>"
+            f"<td class='num'>{_fmt(item['score'][0], 1)} : {_fmt(item['score'][1], 1)}</td>"
+            f"<td>{_esc(result_label)}</td>"
+            f"<td>{_esc(item.get('arena_name') or item.get('arena_id') or '—')}</td>"
+            f"<td>{_esc(item.get('error') or '')}</td>"
+            f"<td>{replay}</td>"
+            "</tr>"
+        )
+    return "".join(rows)
 
 
 def write_training_report(result: TrainingResult, out_dir: str | Path | None = None) -> Path:
@@ -893,53 +1265,67 @@ def write_training_report(result: TrainingResult, out_dir: str | Path | None = N
     target = Path(out_dir) if out_dir is not None else Path(result.out_dir or _default_out_dir())
     target.mkdir(parents=True, exist_ok=True)
     generated_at = result.generated_at or time.strftime("%Y-%m-%d %H:%M:%S")
-    match_rows = []
-    for item in result.matches[:500]:
-        result_label = {"win": "胜", "draw": "平", "loss": "负", "error": "错误"}.get(
-            _metrics.victim_result(item, 0), "—")
-        match_rows.append(
-            "<tr>"
-            f"<td class='num'>{_esc(item['index'])}</td>"
-            f"<td>{_esc(item['kind_label'])}</td>"
-            f"<td>{_esc(item['scene_label'])}</td>"
-            f"<td class='num'>{_fmt(item['score'][0], 1)} : {_fmt(item['score'][1], 1)}</td>"
-            f"<td>{_esc(result_label)}</td>"
-            f"<td>{_esc(item.get('error') or '')}</td>"
-            f"<td>{'<a href=\"' + _esc(item.get('replay_path')) + '\">回放</a>' if item.get('replay_path') else ''}</td>"
-            "</tr>"
-        )
+    banner_cls = "warn" if (result.cancelled or result.error_matches) else "ok"
+    banner_text = (
+        f"训练赛{'已取消' if result.cancelled else '完成'}：总场次 {result.total_matches}"
+        f"（完成 {result.completed_matches}），计分 {result.scored_matches} 场，"
+        f"自对弈 {result.self_matches} 场（不计分），运行错误 {result.error_matches} 场。"
+    )
+    cards = f"""
+  <div class="cards">
+    <div class="card"><div class="value">{result.completed_matches}</div><div class="label">已完成对局</div></div>
+    <div class="card"><div class="value">{result.scored_matches}</div><div class="label">计分对局</div></div>
+    <div class="card"><div class="value">{result.self_matches}</div><div class="label">自对弈（不计分）</div></div>
+    <div class="card"><div class="value">{len(result.trainers)}</div><div class="label">训练者</div></div>
+    <div class="card"><div class="value">{len(result.trainees)}</div><div class="label">被训练者</div></div>
+    <div class="card"><div class="value">{_fmt(result.elapsed_s, 1)}</div><div class="label">运行耗时(s)</div></div>
+  </div>"""
+    chart_expected = _chart_expected(result)
+    chart_breakdown = _chart_trainer_breakdown(result)
+    charts = ""
+    if chart_expected or chart_breakdown:
+        charts = f"""<section>
+  <h2>可视化</h2>
+  <div class="charts">
+    {f'<figure><img class="chart" alt="被训练者期望得分" src="data:image/png;base64,{chart_expected}"></figure>' if chart_expected else ''}
+    {f'<figure class="chart-breakdown"><img class="chart" alt="训练者×被训练者期望得分" src="data:image/png;base64,{chart_breakdown}"></figure>' if chart_breakdown else ''}
+  </div>
+  <p class="muted">左：被训练者期望得分（按分级着色）；右：每个训练者面对不同被训练者的期望得分，越绿越难打。热力图按“被训练者平均期望得分”升序排列（最难在前）。</p>
+</section>"""
     html_text = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>训练赛报告 · {_esc(result.training_id)}</title>
-<style>{_CSS}</style></head>
+<style>{_CSS}{_TRAINING_CSS}</style></head>
 <body><main>
 <header><h1>Lite3 训练赛报告</h1>
-<div class="sub">训练者 {len(result.trainers)} 个 · 被训练者 {len(result.trainees)} 个 ·
-生成时间：{_esc(generated_at)} · 输出目录：{_esc(result.out_dir)}</div></header>
-<div class="banner {'warn' if result.cancelled else 'ok'}">
-总场次 {result.total_matches}（完成 {result.completed_matches}）：
-计分场次 {result.scored_matches}，自对弈分析场次 {result.self_matches}（不计分），运行错误 {result.error_matches}。
-</div>
+<div class="sub">训练赛 ID：{_esc(result.training_id)} · 生成时间：{_esc(generated_at)} · 输出目录：{_esc(result.out_dir)}</div></header>
+<div class="banner {banner_cls}">{_esc(banner_text)}</div>
+{_config_section(result)}
+<section><h2>总览</h2>{cards}</section>
+{charts}
 <section><h2>被训练者排名（自对弈不计入）</h2>
-<table class="data"><thead><tr><th>#</th><th>被训练者</th><th>计分场次</th><th>胜/平/负</th>
+<p class="muted">期望得分 =（胜 + 0.5×平）/ 计分场次；徽章为策略分级（优秀/陪练/淘汰），与策略选择列表一致。</p>
+<div class="table-wrap"><table class="data"><thead><tr><th>#</th><th>被训练者</th><th>计分场次</th><th>胜/平/负</th>
 <th>胜率</th><th>期望得分</th><th>未获胜率</th><th>对训练者期望分</th>
 <th>对被训练者期望分</th><th>自对弈场次</th><th>错误</th></tr></thead>
-<tbody>{_rank_rows(result)}</tbody></table></section>
-<section><h2>训练者表现（仅统计对训练者的比赛）</h2>
-<table class="data"><thead><tr><th>训练者</th><th>场次</th><th>胜/平/负</th><th>胜率</th>
-<th>期望得分</th><th>未获胜率</th></tr></thead><tbody>{_trainer_rows(result)}</tbody></table></section>
+<tbody>{_rank_rows(result)}</tbody></table></div></section>
+<section><h2>训练者表现（按被训练者拆分）</h2>
+<p class="muted">不再把所有被训练者混在一起：每个被训练者一组列，单元格是<strong>被训练者视角</strong>的场次 / 胜-平-负 / 期望得分。训练者按“被训练者平均期望得分”升序排列（越难越靠前）；最后一列仅作参考。</p>
+<div class="table-wrap">{_trainer_rows(result)}</div>
+<p class="muted small">说明：训练者视角与被训练者视角互补；被训练者期望得分 = 1 − 训练者期望得分。旧版报告只有合计数据，新版按被训练者分桶，便于判断“某个训练者只克某个被训练者”。</p></section>
 <section><h2>自对弈分析（不计入得分）</h2>
-<table class="data"><thead><tr><th>被训练者</th><th>场次</th><th>A 胜</th><th>B 胜</th>
+<div class="table-wrap"><table class="data"><thead><tr><th>被训练者</th><th>场次</th><th>A 胜</th><th>B 胜</th>
 <th>平</th><th>错误</th><th>平均 A 分</th><th>平均 B 分</th></tr></thead>
-<tbody>{_self_rows(result)}</tbody></table>
+<tbody>{_self_rows(result)}</tbody></table></div>
 <p class="muted">自对弈用于观察同一策略在 A/B 两侧的稳定性，不参与上面的排名与期望得分。</p></section>
-<section><h2>被训练者 × 对手矩阵（单元格：期望得分 / 胜率；自对弈不计分）</h2>
+<section class="matrix-section"><h2>被训练者 × 对手矩阵</h2>
+<p class="muted">单元格：期望得分 / 胜率（行方=被训练者视角；自对弈不计分）。列 = 训练者（按难度排序）+ 被训练者。</p>
 {_matrix_rows(result)}</section>
 <section><h2>对局明细（前 500 场）</h2>
-<div class="scroll"><table class="data compact"><thead><tr><th>#</th><th>类型</th><th>场景</th>
-<th>比分</th><th>从 A 视角</th><th>错误</th><th>回放</th></tr></thead>
-<tbody>{''.join(match_rows) or '<tr><td colspan="7">无对局</td></tr>'}</tbody></table></div></section>
+<div class="table-wrap"><table class="data compact"><thead><tr><th>#</th><th>类型</th><th>对阵</th>
+<th>比分</th><th>从 A 视角</th><th>场地</th><th>错误</th><th>回放</th></tr></thead>
+<tbody>{_match_rows(result) or '<tr><td colspan="8">无对局</td></tr>'}</tbody></table></div></section>
 <footer>由 Lite3 对抗策略仿真平台 ANALYSIS 层生成 · 训练赛 schema {_esc(SCHEMA_TRAINING)} · 页面自包含</footer>
 </main></body></html>
 """
@@ -981,6 +1367,9 @@ def write_training_report(result: TrainingResult, out_dir: str | Path | None = N
         summary_rows.append({
             "rank": item["rank"],
             "trainee": item["display_name"],
+            "trainee_id": info.get("id", ""),
+            "category": info.get("category", ""),
+            "tier": info.get("tier", ""),
             "scored_matches": info["scored_matches"],
             "self_matches": info["self_matches"],
             "wins": info["scored"]["wins"],
@@ -996,4 +1385,29 @@ def write_training_report(result: TrainingResult, out_dir: str | Path | None = N
             writer = csv.DictWriter(fh, fieldnames=list(summary_rows[0].keys()))
             writer.writeheader()
             writer.writerows(summary_rows)
+    # CSV：训练者 × 被训练者（按被训练者拆分）
+    trainer_rows = []
+    for trainer in result.per_trainer.values():
+        for trainee_key, sub in (trainer.get("by_trainee") or {}).items():
+            info = result.per_trainee.get(trainee_key) or {}
+            stats = sub.get("stats") or {}
+            trainer_rows.append({
+                "trainer": trainer.get("display_name"),
+                "trainer_id": trainer.get("id"),
+                "trainer_category": trainer.get("category"),
+                "trainee": info.get("display_name", trainee_key),
+                "trainee_id": info.get("id", ""),
+                "matches": stats.get("matches", 0),
+                "trainer_wins": stats.get("wins", 0),
+                "trainer_draws": stats.get("draws", 0),
+                "trainer_losses": stats.get("losses", 0),
+                "trainer_expected": stats.get("expected_score", 0.0),
+                "trainee_expected": (1.0 - float(stats.get("expected_score", 0.5)))
+                if stats.get("matches") else 0.0,
+            })
+    if trainer_rows:
+        with (target / "trainers_by_trainee.csv").open("w", newline="", encoding="utf-8-sig") as fh:
+            writer = csv.DictWriter(fh, fieldnames=list(trainer_rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(trainer_rows)
     return report_path

@@ -13,6 +13,8 @@ from lite3_arena.strategies.base import (  # noqa: F401
     register_builtin,
     register_strategy,
     strategy_meta,
+    strategy_meta_by_id,
+    resolve_display_name,
 )
 
 __all__ = [
@@ -24,6 +26,8 @@ __all__ = [
     "create_strategy",
     "list_strategies",
     "strategy_meta",
+    "strategy_meta_by_id",
+    "resolve_display_name",
     "load_plugins",
     "load_all",
     "ensure_builtins_loaded",

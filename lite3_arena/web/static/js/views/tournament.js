@@ -222,7 +222,9 @@ export class TournamentView {
           <div class="strategy-pick-main">
             <label class="chk"><input type="checkbox" data-pick="${esc(s.id)}" ${checked ? 'checked' : ''}></label>
             <div class="strategy-pick-info">
+              <span class="cat-badge cat-${esc(s.category || 'unrated')}">${esc(s.category_label || '未评级')}</span>
               <span class="strategy-pick-name">${esc(s.name)}</span>
+              ${s.alias ? `<span class="strategy-pick-alias">${esc(s.alias)}</span>` : ''}
               <span class="strategy-pick-id mono">${esc(s.id)}</span>
             </div>
             <button class="btn btn-xs btn-ghost strategy-expand" data-expand="${esc(s.id)}" title="展开参数">${expanded ? '▾' : '▸'}</button>

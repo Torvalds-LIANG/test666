@@ -246,6 +246,36 @@ def build_cli_argv(
 # ---------------------------------------------------------------------------
 
 
+_META_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _strategy_meta_map() -> dict[str, dict[str, Any]]:
+    """内置 + 插件策略元数据（懒加载；失败时退回空表，不影响任务创建）。"""
+    global _META_CACHE
+    if _META_CACHE is None:
+        try:
+            from lite3_arena.strategies.base import strategy_meta_by_id
+            _META_CACHE = strategy_meta_by_id()
+        except Exception:  # noqa: BLE001 - 元数据补全失败不应阻断任务
+            _META_CACHE = {}
+    return _META_CACHE
+
+
+def _enrich_strategy_spec(sid: str, params: dict[str, Any], display: str = "") -> dict[str, Any]:
+    """用运行期策略元数据补全显示名/描述/分级，避免报告里只剩 id。"""
+    meta = _strategy_meta_map().get(sid) or {}
+    name = str(display or meta.get("name") or sid)
+    spec: dict[str, Any] = {
+        "id": sid,
+        "params": dict(params),
+        "display_name": name,
+    }
+    for key in ("description", "category", "category_label", "tier", "alias", "note"):
+        if meta.get(key):
+            spec[key] = meta[key]
+    return spec
+
+
 def _normalize_strategy_list(value: Any) -> list[dict[str, Any]]:
     if not isinstance(value, list) or not value:
         raise TaskError(400, "bad_request", "request.strategies 必须是非空数组")
@@ -259,7 +289,7 @@ def _normalize_strategy_list(value: Any) -> list[dict[str, Any]]:
             sid = item.strip()
             if not sid:
                 raise TaskError(400, "bad_request", f"{where} 不能为空")
-            spec = {"id": sid, "params": {}, "display_name": sid}
+            spec = _enrich_strategy_spec(sid, {})
         elif isinstance(item, dict):
             sid = item.get("id") or item.get("strategy_id")
             if not isinstance(sid, str) or not sid.strip():
@@ -268,8 +298,8 @@ def _normalize_strategy_list(value: Any) -> list[dict[str, Any]]:
             params = item.get("params") or {}
             if not isinstance(params, dict):
                 raise TaskError(400, "bad_request", f"{where}.params 必须是对象")
-            display = item.get("display_name") or sid
-            spec = {"id": sid, "params": dict(params), "display_name": str(display)}
+            display = str(item.get("display_name") or item.get("name") or "")
+            spec = _enrich_strategy_spec(sid, dict(params), display)
         else:
             raise TaskError(400, "bad_request", f"{where} 必须是字符串或对象")
         if spec["id"] in seen:
