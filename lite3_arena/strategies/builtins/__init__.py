@@ -25,6 +25,8 @@ from . import (  # noqa: F401 - 导入即触发注册
     human,
     keep_distance,
     kimi_guard,
+    learned_game2_herd,
+    learned_game2_herd_v2,
     mirror,
     orbit,
     panic_evader,
@@ -51,6 +53,8 @@ from .hold_center import HoldCenter
 from .human import HumanControl
 from .keep_distance import KeepDistance
 from .kimi_guard import KimiAdaptCounter, KimiGuard, KimiPincer
+from .learned_game2_herd import LearnedGame2Herd
+from .learned_game2_herd_v2 import LearnedGame2HerdV2
 from .mirror import Mirror
 from .orbit import Orbit
 from .panic_evader import PanicEvader
@@ -77,6 +81,8 @@ __all__ = [
     "HoldCenter",
     "HumanControl",
     "KeepDistance",
+    "LearnedGame2Herd",
+    "LearnedGame2HerdV2",
     "KimiAdaptCounter",
     "KimiGuard",
     "KimiPincer",

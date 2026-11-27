@@ -122,7 +122,7 @@ lite3-arena-lab/
 ├── lite3_arena/
 │   ├── cli.py                           命令行入口（app/match/tournament/bugfind/...）
 │   ├── core/                            ★ 仿真核心（契约 types.py + 几何/动力学/感知/规则/引擎/回放）
-│   ├── strategies/                      ★ 策略框架与 14 个内置策略
+│   ├── strategies/                      ★ 策略框架与内置策略（含陪练/策略2.0/3.0）
 │   ├── analysis/                        锦标赛 / Elo / 指标 / 报告 / 缺陷搜索
 │   ├── web/                             本地 Web 服务（stdlib HTTP+SSE）与前端 static/
 │   └── mujoco/                          可选 MuJoCo 物理后端 / 标定 / 3D
@@ -161,7 +161,7 @@ lite3-arena-lab/
 | [docs/用户手册.md](docs/用户手册.md) | 从零上手：概念、典型工作流、参数建议、FAQ（**推荐从这里开始**） |
 | [docs/界面使用说明.md](docs/界面使用说明.md) | Web 界面逐页使用说明（含 8 张截图） |
 | [docs/规则与计分说明.md](docs/规则与计分说明.md) | 规则工程化：判定优先级、三种边界模式、计分/回合/比赛、可配置项与假设 |
-| [docs/策略开发指南.md](docs/策略开发指南.md) | 30 行写一个策略、参数 schema、14 个内置策略风格、调试、确定性、插件目录 |
+| [docs/策略开发指南.md](docs/策略开发指南.md) | 30 行写一个策略、参数 schema、内置策略风格、调试、确定性、插件目录 |
 | [docs/物理模型与场地说明.md](docs/物理模型与场地说明.md) | 平面动力学参数来源与标定、场地格式、确定性 |
 | [docs/3D渲染说明.md](docs/3D渲染说明.md) | 3D 渲染管线：官方 STL/12DOF 骨架、FK 与 MuJoCo 对拍、两种 3D 模式、相机/降级/性能 |
 | [docs/架构说明.md](docs/架构说明.md) | 模块分层、数据流、扩展点、测试地图 |
