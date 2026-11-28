@@ -185,3 +185,23 @@ def test_ratings_json_serializable():
     ratings = compute_ratings(matches, ["strong", "mid", "weak"])
     text = json.dumps(ratings, ensure_ascii=False)
     assert json.loads(text)["strong"]["elo"] == ratings["strong"]["elo"]
+
+
+def test_expected_score_formula_and_elo_ci_brackets_point():
+    matches = []
+    for i in range(4):
+        matches.append(_match(i, "a", "b", 0))
+    for i in range(2):
+        matches.append(_match(10 + i, "a", "b", None))
+    for i in range(4):
+        matches.append(_match(20 + i, "a", "b", 1))
+    ratings = compute_ratings(matches, ["a", "b"])
+    entry = ratings["a"]
+    assert entry["matches"] == 10
+    assert entry["wins"] == 4 and entry["draws"] == 2 and entry["losses"] == 4
+    # 报告“平均得分”必须与战绩自洽，而不是场均回合得分
+    assert entry["expected_score"] == pytest.approx(0.5)
+    lo, hi = entry["elo_ci95"]
+    assert lo <= entry["elo"] <= hi
+    # BT 只是补充强度，不等于 Elo 的 CI 中点
+    assert entry["bt_rating"] == pytest.approx(1200.0, abs=1.0)

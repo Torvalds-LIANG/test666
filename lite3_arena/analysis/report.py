@@ -439,17 +439,18 @@ def _elo_table(result: TournamentResult) -> str:
             f"<td class='num'>{_esc(entry.get('losses', 0))}</td>"
             f"<td class='num'>{_esc(entry.get('draws', 0))}</td>"
             f"<td class='num'>{_pct(entry.get('win_rate'))}</td>"
-            f"<td class='num'>{_fmt(entry.get('avg_score'), 2)}</td>"
+            f"<td class='num'>{_fmt(entry.get('expected_score', (entry.get('wins', 0) + 0.5 * entry.get('draws', 0)) / max(1, entry.get('matches', 0))), 3)}</td>"
             "</tr>"
         )
     return f"""
     <section>
       <h2>Elo 排行</h2>
-      <p class="muted">初始 1200，K=24，平局记 0.5 分；elo_ci95 为对有效对局做
-      bootstrap 重采样（200 次）得到的 95% 置信区间；bt_rating 为 Bradley-Terry 补充强度。</p>
+      <p class="muted">初始 1200，K=24，平局记 0.5 分。<strong>平均得分 =（胜 + 0.5×平）/ 场次</strong>（0~1）；
+      <code>elo_ci95</code> 为保持原始赛程顺序的 bootstrap 重采样（200 次）得到的 Elo 95% 置信区间；
+      <code>bt_rating</code> 为 Bradley-Terry 补充强度（仅点估计，不是 Elo 的 CI）。</p>
       <table class="data">
         <thead><tr>
-          <th>排名</th><th>策略</th><th>Elo</th><th>95% CI</th><th>BT</th>
+          <th>排名</th><th>策略</th><th>Elo</th><th>Elo 95% CI</th><th>BT</th>
           <th>场次</th><th>胜</th><th>负</th><th>平</th><th>胜率</th><th>平均得分</th>
         </tr></thead>
         <tbody>{''.join(body)}</tbody>
@@ -912,6 +913,8 @@ def _write_summary_csv(result: TournamentResult, path: Path) -> None:
             "draws": entry.get("draws", 0),
             "errors": entry.get("errors", 0),
             "win_rate": entry.get("win_rate", 0.0),
+            "expected_score": (result.ratings.get(key) or {}).get("expected_score", ""),
+            "elo_ci95": (result.ratings.get(key) or {}).get("elo_ci95", ""),
             "avg_score_for": entry.get("avg_score_for", 0.0),
             "avg_score_against": entry.get("avg_score_against", 0.0),
             "avg_score_diff": entry.get("avg_score_diff", 0.0),

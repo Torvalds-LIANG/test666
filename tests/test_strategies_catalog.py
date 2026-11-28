@@ -85,7 +85,7 @@ def test_normalize_training_body_keeps_explicit_display_name():
 
 def test_version_is_1_5():
     import lite3_arena
-    assert lite3_arena.__version__ == "1.5.1"
+    assert lite3_arena.__version__ == "1.5.2"
 
 
 def test_normalize_training_body_keeps_rules():

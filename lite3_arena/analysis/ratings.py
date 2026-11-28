@@ -300,6 +300,9 @@ def compute_ratings(
             "win_rate": round(s["wins"] / played, 6) if played else 0.0,
             "score_for": round(s["score_for"], 6),
             "score_against": round(s["score_against"], 6),
+            # 0~1 的每场期望得分：(胜 + 0.5×平) / 场次；报告"平均得分"用这个。
+            "expected_score": round((s["wins"] + 0.5 * s["draws"]) / played, 6) if played else 0.0,
+            # 0~3 的场均回合得分（3 回合制满分 3）；注意它不是 0~1 的期望得分。
             "avg_score": round(s["score_for"] / played, 6) if played else 0.0,
             "avg_score_against": round(s["score_against"] / played, 6) if played else 0.0,
         }
@@ -334,7 +337,11 @@ def _bootstrap_elo_ci(
     rounds: int = 200,
     seed: int = 12345,
 ) -> dict[str, tuple[float, float]]:
-    """对有效对局做 bootstrap 重采样，返回各策略 Elo 的 95% 置信区间。"""
+    """对有效对局做 bootstrap 重采样，返回各策略 Elo 的 95% 置信区间。
+
+    重采样后按原始 ``match.index`` 排序再重放，保持赛程顺序；这样 CI 才是
+    报告里"按赛程顺序逐场更新"的 Elo 的区间，而不是随机顺序下的 BT 稳态。
+    """
     if not matches:
         return {key: (initial, initial) for key in keys}
     try:
@@ -342,7 +349,9 @@ def _bootstrap_elo_ci(
 
         rng = np.random.default_rng(int(seed))
         indices_choices = rng.integers(0, len(matches), size=(int(rounds), len(matches)))
-        samples = [[matches[int(i)] for i in row] for row in indices_choices]
+        # 关键：按原始 match.index 排序后再重放 Elo。否则随机顺序会让 Elo
+        # 收敛到 Bradley-Terry 稳态，CI 会围绕 BT 而不是围绕报告里的 Elo。
+        samples = [[matches[int(i)] for i in sorted(row)] for row in indices_choices]
     except Exception:  # pragma: no cover - numpy 不可用时的退化路径
         import random
 

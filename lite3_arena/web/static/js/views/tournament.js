@@ -746,6 +746,12 @@ function winRateOf(r) {
 }
 
 function avgScoreOf(r) {
+  // 0~1 的每场期望得分：(胜 + 0.5×平) / 场次；优先后端新字段，旧结果从战绩现算。
+  if (r.expected_score != null) return Number(r.expected_score);
+  const matches = Number(r.matches) || 0;
+  if (matches > 0) {
+    return (Number(r.wins) || 0) / matches + 0.5 * (Number(r.draws) || 0) / matches;
+  }
   if (r.avg_score != null) return Number(r.avg_score);
   if (r.avg_points != null) return Number(r.avg_points);
   return null;

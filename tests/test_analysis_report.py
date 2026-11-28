@@ -58,7 +58,8 @@ def test_report_html_is_self_contained_chinese(tmp_path: Path):
     assert written.startswith("<!DOCTYPE html>")
     # 关键中文段落
     for keyword in ("Lite3", "Elo 排行", "胜率矩阵", "结局分布", "关键指标", "每对详细表",
-                    "示例回放", "生成时间", "实验配置", "对局明细"):
+                    "示例回放", "生成时间", "实验配置", "对局明细",
+                    "平均得分 =（胜 + 0.5×平）/ 场次", "Elo 95% CI"):
         assert keyword in written, keyword
     # 图表 base64 内嵌
     assert "data:image/png;base64," in written
