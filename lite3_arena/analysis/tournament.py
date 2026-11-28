@@ -51,6 +51,12 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from lite3_arena import PLUGINS_DIR, RESULTS_DIR
+from lite3_arena.analysis.strategy_meta import (
+    ensure_autonomous,
+    enrich_specs,
+    spec_extra,
+    strategy_meta_map,
+)
 from lite3_arena.core.types import (
     SCHEMA_MATCH,
     SCHEMA_REPLAY,
@@ -872,9 +878,11 @@ def _resolved_config_payload(
     spawn: SpawnConfig,
     total_matches: int,
     robot: RobotProfile | None = None,
+    meta: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     robot = robot if robot is not None else RobotProfile()
     descriptions = _strategy_descriptions(cfg.strategies)
+    meta = meta or {}
     return {
         "tournament_id": tournament_id,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -882,7 +890,7 @@ def _resolved_config_payload(
         "strategies": [
             {"key": key, "display_name": names.get(key, key),
              "description": descriptions.get(spec.id, ""),
-             **to_dict(spec)}
+             **to_dict(spec), **spec_extra(meta, spec.id)}
             for key, spec in zip(keys, cfg.strategies)
         ],
         "seeds_per_pair": cfg.seeds_per_pair,
@@ -1571,6 +1579,10 @@ def run_tournament(
         raise ValueError("锦标赛至少需要 2 个策略（当前 %d 个）" % len(cfg.strategies))
     started = time.perf_counter()
     _validate_strategy_ids(cfg)
+    # 与训练赛/缺陷搜索共用同一套算法元数据与名称，并拒绝真人遥控
+    meta = strategy_meta_map(cfg.plugin_dir)
+    cfg.strategies = enrich_specs(cfg.strategies, meta)
+    ensure_autonomous(cfg.strategies, "锦标赛")
     # 提前解析引擎工厂：CORE 未就绪时在此处抛出带说明的 RuntimeError
     _resolve_engine_factory(cfg.engine_factory)
 
@@ -1656,7 +1668,7 @@ def run_tournament(
         )
     config_payload = _resolved_config_payload(
         cfg, tournament_id, keys, names, arenas, sensors, rules, spawn, total_matches,
-        robot=robot,
+        robot=robot, meta=meta,
     )
     try:
         (out_dir / "config.json").write_text(

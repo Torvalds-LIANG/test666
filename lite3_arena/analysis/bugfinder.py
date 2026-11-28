@@ -53,6 +53,12 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from lite3_arena import RESULTS_DIR
+from lite3_arena.analysis.strategy_meta import (
+    ensure_autonomous,
+    enrich_specs,
+    spec_extra,
+    strategy_meta_map,
+)
 from lite3_arena.analysis import metrics as _metrics
 from lite3_arena.analysis.report import _CSS, _esc, _fmt, _pct
 from lite3_arena.analysis.tournament import (
@@ -678,11 +684,17 @@ def _analyse(
         _metrics.ROLE_OUTCOME_LABELS_ZH.get(k, k): v for k, v in round_counts.items()
     }
 
+    report_meta = strategy_meta_map(cfg.plugin_dir)
+    victim_dict = {**to_dict(victim), **spec_extra(report_meta, victim.id)}
+    opponent_dicts = [
+        {**to_dict(o), **spec_extra(report_meta, o.id)}
+        for o in {c.opponent.id: c.opponent for c in combos}.values()
+    ]
     report = BugReport(
         schema_version=BUGFIND_SCHEMA,
         config={
-            "victim": to_dict(victim),
-            "opponents": [to_dict(o) for o in {c.opponent.id: c.opponent for c in combos}.values()],
+            "victim": victim_dict,
+            "opponents": opponent_dicts,
             "seeds": cfg.seeds,
             "seed_base": cfg.seed_base,
             "arena_ids": sorted({c.arena.id for c in combos}),
@@ -701,8 +713,8 @@ def _analyse(
             "total_planned_matches": planned,
             "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         },
-        victim=to_dict(victim),
-        opponents=tuple(to_dict(o) for o in {c.opponent.id: c.opponent for c in combos}.values()),
+        victim=victim_dict,
+        opponents=tuple(opponent_dicts),
         total_matches=total,
         total_planned=planned,
         wins=wins,
@@ -1251,6 +1263,11 @@ def find_bugs(
     """
     if not isinstance(cfg, BugFindConfig):
         raise TypeError(f"find_bugs 需要 BugFindConfig，得到 {type(cfg).__name__}")
+    # 与锦标赛/训练赛共用同一套算法名称，并拒绝真人遥控
+    meta = strategy_meta_map(cfg.plugin_dir)
+    cfg.victim = enrich_specs((cfg.victim,), meta)[0]
+    cfg.opponents = enrich_specs(cfg.opponents, meta)
+    ensure_autonomous((cfg.victim, *cfg.opponents), "缺陷搜索")
     started = time.perf_counter()
     _resolve_engine_factory(cfg.engine_factory)  # 提前校验引擎可用性
     out_dir = _result_dir(cfg)
@@ -1304,7 +1321,7 @@ def find_bugs(
         planned=planned_total,
         out_dir=out_dir,
     )
-    report.opponents = tuple(to_dict(o) for o in unique_opponents)
+    report.opponents = tuple({**to_dict(o), **spec_extra(meta, o.id)} for o in unique_opponents)
     # 第二阶段：只重跑最差 max_replays 场并录制回放（磁盘上界）
     _replay_phase(
         cfg,

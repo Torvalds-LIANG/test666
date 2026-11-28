@@ -302,7 +302,7 @@ def compute_ratings(
             "score_against": round(s["score_against"], 6),
             # 0~1 的每场期望得分：(胜 + 0.5×平) / 场次；报告"平均得分"用这个。
             "expected_score": round((s["wins"] + 0.5 * s["draws"]) / played, 6) if played else 0.0,
-            # 0~3 的场均回合得分（3 回合制满分 3）；注意它不是 0~1 的期望得分。
+            # 场均回合得分（满分=规则回合数，默认 3 回合制为 0~3）；不是 0~1 的期望得分。
             "avg_score": round(s["score_for"] / played, 6) if played else 0.0,
             "avg_score_against": round(s["score_against"] / played, 6) if played else 0.0,
         }

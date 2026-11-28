@@ -25,9 +25,10 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from lite3_arena import PROJECT_ROOT, RESULTS_DIR
+from lite3_arena.analysis.strategy_meta import NON_AUTONOMOUS_IDS
 from lite3_arena.web.proc_guard import (
     create_job_guard,
     is_pid_alive,
@@ -276,6 +277,15 @@ def _enrich_strategy_spec(sid: str, params: dict[str, Any], display: str = "") -
     return spec
 
 
+def _reject_non_autonomous(items: Sequence[dict[str, Any]], role: str) -> None:
+    bad = sorted({str(item["id"]) for item in items if str(item["id"]) in NON_AUTONOMOUS_IDS})
+    if bad:
+        raise TaskError(
+            400, "bad_request",
+            f"{role}不能使用真人遥控接口 {', '.join(bad)}：批量任务没有实时键盘输入，请选择自主策略。",
+        )
+
+
 def _normalize_strategy_list(value: Any) -> list[dict[str, Any]]:
     if not isinstance(value, list) or not value:
         raise TaskError(400, "bad_request", "request.strategies 必须是非空数组")
@@ -316,6 +326,7 @@ def _normalize_tournament_body(body: Any) -> dict[str, Any]:
     config["strategies"] = _normalize_strategy_list(body.get("strategies"))
     if len(config["strategies"]) < 2:
         raise TaskError(400, "bad_request", "request.strategies 至少需要 2 个策略（锦标赛是全配对）")
+    _reject_non_autonomous(config["strategies"], "锦标赛")
 
     seeds = config.get("seeds_per_pair", 10)
     try:
@@ -366,12 +377,15 @@ def _normalize_bugfind_body(body: Any) -> dict[str, Any]:
     config = dict(body)
     if config.get("victim") is None:
         raise TaskError(400, "bad_request", "request.victim 不能为空（受害策略 id）")
-    _format_strategy_arg(config.get("victim"), "request.victim")
+    victim_spec = _normalize_strategy_list([config.get("victim")])[0]
+    config["victim"] = victim_spec
     opponents = config.get("opponents")
     if opponents is not None and not isinstance(opponents, list):
         raise TaskError(400, "bad_request", "request.opponents 必须是数组")
-    for i, item in enumerate(opponents or []):
-        _format_strategy_arg(item, f"request.opponents[{i}]")
+    opponent_specs = _normalize_strategy_list(opponents) if opponents else []
+    if opponents is not None:
+        config["opponents"] = opponent_specs
+    _reject_non_autonomous([victim_spec, *opponent_specs], "缺陷搜索")
 
     # 感知：旧字段 sensor 仍兼容（两侧同档）；新字段可分别指定受害者/对手。
     legacy_sensor = config.get("sensor")
@@ -444,6 +458,7 @@ def _normalize_training_body(body: Any) -> dict[str, Any]:
         )
     config["trainers"] = trainers
     config["trainees"] = trainees
+    _reject_non_autonomous(trainers + trainees, "训练赛")
 
     try:
         seeds = int(config.get("seeds_per_pair", config.get("seeds", 3)))

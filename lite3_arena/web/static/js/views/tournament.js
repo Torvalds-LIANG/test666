@@ -58,7 +58,8 @@ export class TournamentView {
   mount(root) {
     const meta = state.meta || {};
     const setups = state.tournament;
-    const strategies = meta.strategies || [];
+    // 与训练赛/缺陷搜索保持一致：真人遥控接口不能进入离线批量任务
+    const strategies = (meta.strategies || []).filter((s) => s.id !== 'human');
     const arenas = meta.arenas || [];
     const sensors = presetList('sensors');
     const rulesList = presetList('rules');
@@ -286,7 +287,7 @@ export class TournamentView {
     const strategies = setup.strategyIds
       .map((id) => {
         const s = strategyById(id);
-        if (!s) return null;
+        if (!s || s.id === 'human') return null;
         const params = knownStrategyParams(id, setup.params[id]);
         return { id, params, display_name: s.name };
       })

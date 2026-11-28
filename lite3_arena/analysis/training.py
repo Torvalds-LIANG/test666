@@ -37,6 +37,12 @@ from typing import Any, Callable, Mapping, Sequence
 
 from lite3_arena import PLUGINS_DIR, RESULTS_DIR
 from lite3_arena.analysis import metrics as _metrics
+from lite3_arena.analysis.strategy_meta import (
+    enrich_specs as _enrich_specs_shared,
+    ensure_autonomous,
+    spec_extra as _spec_extra_shared,
+    strategy_meta_map,
+)
 from lite3_arena.analysis.report import (
     _CSS,
     _esc,
@@ -481,34 +487,17 @@ def _default_out_dir() -> Path:
 
 
 def _strategy_registry(plugin_dir: str = "") -> dict[str, dict[str, Any]]:
-    """策略元数据（内置 + 插件）；失败时退回空表，不阻断训练。"""
-    try:
-        from lite3_arena.strategies.base import strategy_meta_by_id
-        return strategy_meta_by_id(plugin_dir or str(PLUGINS_DIR / "strategies"))
-    except Exception:  # noqa: BLE001
-        logger.warning("读取策略元数据失败，报告将冻结配置里的名称", exc_info=True)
-        return {}
+    """策略元数据（内置 + 插件）；与锦标赛/缺陷搜索共用一套解析。"""
+    return strategy_meta_map(plugin_dir)
 
 
 def _enrich_specs(specs: Sequence[StrategySpec],
                   meta: Mapping[str, Mapping[str, Any]]) -> tuple[StrategySpec, ...]:
-    """把 ``display_name=id`` 的 spec 补成策略当前显示名（如「陪练15」）。"""
-    out: list[StrategySpec] = []
-    for spec in specs:
-        entry = meta.get(spec.id) or {}
-        name = spec.display_name
-        if (not name or name == spec.id) and entry.get("name"):
-            name = str(entry["name"])
-        out.append(StrategySpec(id=spec.id, params=dict(spec.params),
-                                display_name=name or spec.id))
-    return tuple(out)
+    return _enrich_specs_shared(specs, meta)
 
 
 def _spec_extra(meta: Mapping[str, Mapping[str, Any]], strategy_id: str) -> dict[str, Any]:
-    entry = meta.get(strategy_id) or {}
-    return {key: entry[key] for key in
-            ("description", "category", "category_label", "tier", "alias", "note")
-            if entry.get(key)}
+    return _spec_extra_shared(meta, strategy_id)
 
 
 def _resolved_config_payload(
@@ -576,6 +565,7 @@ def run_training(
     meta = _strategy_registry(cfg.plugin_dir)
     cfg.trainers = _enrich_specs(cfg.trainers, meta)
     cfg.trainees = _enrich_specs(cfg.trainees, meta)
+    ensure_autonomous(tuple(cfg.trainers) + tuple(cfg.trainees), "训练赛")
     strategies = tuple(cfg.trainers) + tuple(cfg.trainees)
     keys, names = _strategy_keys(strategies)
     id_by_key = {key: spec.id for key, spec in zip(keys, strategies)}
