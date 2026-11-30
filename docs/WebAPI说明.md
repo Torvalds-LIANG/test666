@@ -489,8 +489,13 @@ POST /api/session/<id>/export
 校验（400）：`strategies` 至少 2 个且 id 不重复；`seeds_per_pair ∈ [1,1000]`；
 `max_workers ∈ [0,64]`；`arena_ids` 必须是字符串数组等。CLI 未就绪 → 503；并发任务上限 8 → 503。
 
-输出目录：`results/<tournament_id>/`（`tournament_config.json`、`result.json`、`report.html`、
-`matches.csv`/`summary.csv`、`task.log`、`progress.json`）。
+输出目录：`results/<tournament_id>/`（`tournament_config.json`、`result.json`、`result_summary.json`、
+`report.html`、`matches.csv`/`summary.csv`、`task.log`、`progress.json`）。
+
+> 大结果：`result.json` 可能达到 1GB+。报告会同时写一个不含 `matches` 的
+> `result_summary.json`（约几十 KB）；当 `result.json > 32MB` 时，Web 状态接口优先返回
+> summary，`result.matches` 为空，同时带 `matches_count` 与 `matches_truncated=true`。
+> 完整对局请用 `report.html` 或 `export?format=json`（仍下载完整 `result.json`）。
 
 ### 6.2 进度与结果
 
@@ -505,6 +510,9 @@ GET /api/tournament/<id>
   "error": null | "中文错误（含 CLI 日志尾部）"
 }
 ```
+
+- `result.matches` 默认包含对局；大结果会被截断为 `[]`，并增加
+  `matches_count`（真实场次）与 `matches_truncated: true`，前端据此提示用报告/JSON 查看。
 
 - 进度来自 CLI 的 `--progress-file`（JSON：`{"done","total","status","error"}`），
   Web 端约每 0.2s 轮询一次；开始阶段 `total` 可能为 0（CLI 尚未算出总场数），前端请做兜底。

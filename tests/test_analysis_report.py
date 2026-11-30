@@ -41,12 +41,17 @@ def test_write_report_generates_all_files(tmp_path: Path):
         file_path = tmp_path / "report_dir" / name
         assert file_path.is_file(), name
         assert file_path.stat().st_size > 0
-    # result.json 可被 load_tournament_result 还原
+    # result.json 可被 load_tournament_result 还原；result_summary.json 是 Web 用的轻量副本
     loaded = load_tournament_result(tmp_path / "report_dir" / "result.json")
     assert len(loaded.matches) == len(result.matches)
     assert set(loaded.ratings) == set(result.ratings)
     loaded_from_dir = load_tournament_result(tmp_path / "report_dir")
     assert len(loaded_from_dir.matches) == len(result.matches)
+    summary = json.loads((tmp_path / "report_dir" / "result_summary.json").read_text(encoding="utf-8"))
+    assert "matches" not in summary
+    assert summary["matches_count"] == len(result.matches)
+    assert summary["matches_truncated"] is True
+    assert len(summary["ratings"]) == len(result.ratings)
 
 
 def test_report_html_is_self_contained_chinese(tmp_path: Path):

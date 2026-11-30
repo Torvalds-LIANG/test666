@@ -959,8 +959,18 @@ def write_report(result: TournamentResult, out_dir: str | Path) -> Path:
     generated_at = time.strftime("%Y-%m-%d %H:%M:%S")
 
     # JSON / CSV
+    payload = result.to_dict()
     (target / "result.json").write_text(
-        json.dumps(result.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    # 轻量结果：不含 matches，供 Web 大结果浏览/状态轮询使用（避免浏览器加载 1GB+ JSON）
+    summary_payload = {key: value for key, value in payload.items() if key != "matches"}
+    summary_payload["matches_count"] = len(result.matches)
+    summary_payload["matches_truncated"] = True
+    summary_payload["full_result_file"] = "result.json"
+    (target / "result_summary.json").write_text(
+        json.dumps(summary_payload, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
     )
     (target / "config.json").write_text(
         json.dumps(result.config or {}, ensure_ascii=False, indent=2), encoding="utf-8"

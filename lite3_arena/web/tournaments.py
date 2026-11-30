@@ -645,6 +645,26 @@ def recover_orphaned_tasks(results_dir: str | Path, *, kill_live: bool = True,
 # ---------------------------------------------------------------------------
 
 
+#: Web 状态接口单次最多返回的 matches 数；超过则省略并在前端提示用报告/JSON 查看。
+WEB_MATCH_LIMIT = 5000
+#: result.json 超过该大小时优先加载 result_summary.json，避免服务端/浏览器同时吃下 1GB+ JSON。
+WEB_RESULT_FILE_LIMIT = 32 * 1024 * 1024
+
+
+def _web_result(result: Any) -> Any:
+    """返回适合浏览器渲染的结果副本；大结果的 matches 省略，避免 OOM。"""
+    if not isinstance(result, dict):
+        return result
+    matches = result.get("matches")
+    if not isinstance(matches, list) or len(matches) <= WEB_MATCH_LIMIT:
+        return result
+    out = dict(result)
+    out["matches"] = []
+    out["matches_count"] = len(matches)
+    out["matches_truncated"] = True
+    return out
+
+
 class TaskManager:
     """管理锦标赛 / 缺陷搜索的 CLI 子进程异步任务。"""
 
@@ -915,15 +935,21 @@ class TaskManager:
 
     def _result_candidates(self, task: AsyncTask) -> list[str]:
         if task.kind == "tournament":
-            return ["result.json", "tournament_result.json"]
+            return ["result_summary.json", "result.json", "tournament_result.json"]
         if task.kind == "training":
-            return ["result.json", "training_result.json"]
+            return ["result_summary.json", "result.json", "training_result.json"]
         return ["bug_report.json", "bugreport.json", "bug_find_result.json"]
 
     def _load_result(self, task: AsyncTask) -> None:
         if task.out_dir is None:
             return
-        for name in self._result_candidates(task):
+        names = [n for n in self._result_candidates(task) if n != "result_summary.json"]
+        summary_path = task.out_dir / "result_summary.json"
+        full_path = task.out_dir / "result.json"
+        if (summary_path.is_file() and full_path.is_file()
+                and full_path.stat().st_size > WEB_RESULT_FILE_LIMIT):
+            names.insert(0, "result_summary.json")
+        for name in names:
             path = task.out_dir / name
             if not path.is_file():
                 continue
@@ -934,7 +960,12 @@ class TaskManager:
                 _LOG.warning("任务 %s 结果解析失败: %s", task.id, exc)
                 return
             task.result = data
-            task.result_path = path
+            # 轻量 summary 只用于 Web 展示；导出 JSON 仍指向完整 result.json
+            if path.name == "result_summary.json":
+                full_result = task.out_dir / "result.json"
+                task.result_path = full_result if full_result.is_file() else path
+            else:
+                task.result_path = path
             report = task.out_dir / "report.html"
             if report.is_file():
                 task.report_path = report
@@ -992,7 +1023,7 @@ class TaskManager:
     def status_dict(self, task: AsyncTask) -> dict[str, Any]:
         """``GET /api/tournament/<id>`` / ``GET /api/bugfind/<id>`` 响应体（冻结形状）。"""
         progress = {"done": int(task.done), "total": int(task.total)}
-        result = task.result if task.status == "done" else None
+        result = _web_result(task.result) if task.status == "done" else None
         if task.kind == "tournament":
             return {
                 "tournament_id": task.id,

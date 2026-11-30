@@ -20,7 +20,12 @@ import pytest
 
 from lite3_arena.web.server import close_server, create_server
 from lite3_arena.web.sessions import CoreDeps
-from lite3_arena.web.tournaments import TaskManager, build_cli_argv
+from lite3_arena.web.tournaments import (
+    WEB_MATCH_LIMIT,
+    TaskManager,
+    _web_result,
+    build_cli_argv,
+)
 
 # ---------------------------------------------------------------------------
 # 假 CLI 脚本（独立进程，只用标准库）
@@ -761,3 +766,15 @@ def test_training_lifecycle(env):
         status, _headers, data = client.post("/api/training", bad)
         assert status == 400, f"{bad} 应返回 400，实际 {status} {data}"
         assert data["error"]["code"] == "bad_request"
+
+
+def test_web_result_trims_huge_match_lists():
+    matches = [{"index": i} for i in range(WEB_MATCH_LIMIT + 1)]
+    trimmed = _web_result({"matches": matches, "ratings": {"a": {}}})
+    assert trimmed["matches"] == []
+    assert trimmed["matches_count"] == WEB_MATCH_LIMIT + 1
+    assert trimmed["matches_truncated"] is True
+    assert trimmed["ratings"] == {"a": {}}
+
+    small = {"matches": [{"index": 0}], "ratings": {"a": {}}}
+    assert _web_result(small) is small

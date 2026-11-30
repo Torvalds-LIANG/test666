@@ -531,10 +531,12 @@ export class TournamentView {
     const ratings = ratingsArray(result);
     const order = [...ratings].sort((a, b) => Number(b.elo || 0) - Number(a.elo || 0)).map((r) => r.key);
     const matches = Array.isArray(result.matches) ? result.matches : [];
+    const totalMatches = Number(result.matches_count ?? matches.length) || 0;
+    const truncated = result.matches_truncated === true || matches.length < totalMatches;
     container.innerHTML = `
       <div class="stat-cards">
         <div class="stat-card"><span class="stat-label">参赛策略</span><span class="stat-value mono">${ratings.length}</span></div>
-        <div class="stat-card"><span class="stat-label">对局总数</span><span class="stat-value mono">${matches.length}</span></div>
+        <div class="stat-card"><span class="stat-label">对局总数</span><span class="stat-value mono">${totalMatches}</span></div>
         <div class="stat-card"><span class="stat-label">场地数</span><span class="stat-value mono">${(result.config?.arena_ids || []).length || '—'}</span></div>
         <div class="stat-card"><span class="stat-label">耗时</span><span class="stat-value mono">${fmtNum(result.elapsed_s, 1)}s</span></div>
         <div class="stat-card"><span class="stat-label">每对种子</span><span class="stat-value mono">${result.config?.seeds_per_pair ?? '—'}</span></div>
@@ -562,8 +564,14 @@ export class TournamentView {
       </section>
 
       <section class="panel">
-        <div class="panel-head"><h3>对局明细</h3><span class="muted small">${matches.length} 场</span></div>
-        <div class="panel-body no-pad table-scroll" id="t-matches">${renderMatchTable(matches, order)}</div>
+        <div class="panel-head"><h3>对局明细</h3><span class="muted small">共 ${totalMatches} 场${truncated ? ' · 大结果模式' : ''}</span></div>
+        <div class="panel-body no-pad table-scroll" id="t-matches">${
+          truncated
+            ? `<div class="empty small">大结果共 ${totalMatches} 场，已省略逐场明细以避免浏览器内存不足。
+               请打开 <a href="${esc(this.task.reportUrl || `/api/tournament/${encodeURIComponent(this.task.id)}/report`)}" target="_blank" rel="noopener">完整 HTML 报告</a>
+               或下载 <a href="${esc(api.tournamentExportUrl(this.task.id, 'json'))}" target="_blank" rel="noopener">result.json</a> 查看全部对局。</div>`
+            : renderMatchTable(matches, order)
+        }</div>
       </section>`;
 
     // 排序表头
@@ -628,7 +636,9 @@ export class TournamentView {
         }</div>
       </div>
       <div class="pair-matches">${
-        matches.length
+        result.matches_truncated === true
+          ? `<div class="empty small">大结果模式已省略逐场明细；上方为矩阵汇总，完整对局请打开 HTML 报告或下载 result.json。</div>`
+          : matches.length
           ? `<table class="data-table compact"><thead><tr><th>场地</th><th>种子</th><th>比分</th><th>结局</th><th>回放</th></tr></thead><tbody>
               ${matches
                 .slice(0, 40)
