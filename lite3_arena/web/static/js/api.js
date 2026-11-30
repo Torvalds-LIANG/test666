@@ -298,6 +298,11 @@ export const api = {
     return request(`/api/tournament/${encodeURIComponent(id)}`);
   },
 
+  async tournamentHistory(limit = 20) {
+    if (isMock()) return { tasks: [] };
+    return request(`/api/tournament/history?limit=${encodeURIComponent(limit)}`);
+  },
+
   async cancelTournament(id) {
     if (isMock()) return mockBackend.cancelTournament(id);
     return request(`/api/tournament/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} });

@@ -1011,7 +1011,43 @@ class TaskManager:
             self._sweep_locked()
             task = self._tasks.get(task_id)
         if task is None:
+            task = self._load_historical(task_id)
+        if task is None:
             raise KeyError(task_id)
+        return task
+
+    def _load_historical(self, task_id: str) -> AsyncTask | None:
+        """服务重启后按目录恢复已完成的锦标赛/训练赛/缺陷搜索任务（只读）。"""
+        if not isinstance(task_id, str) or len(task_id) < 3:
+            return None
+        kind = {"t_": "tournament", "r_": "training", "b_": "bugfind"}.get(task_id[:2])
+        if kind is None:
+            return None
+        out_dir = self.results_dir / task_id
+        if not out_dir.is_dir() or not (out_dir / "progress.json").is_file():
+            return None
+        progress = _read_json(out_dir / "progress.json")
+        if str(progress.get("status") or "") != "done":
+            return None
+        config_name = {"tournament": "tournament_config.json",
+                       "training": "training_config.json",
+                       "bugfind": "bugfind_config.json"}[kind]
+        task = AsyncTask(
+            id=task_id, kind=kind, status="done", out_dir=out_dir,
+            created_at=float(progress.get("started_at") or time.time()),
+            finished_at=float(progress.get("finished_at") or time.time()),
+            done=int(progress.get("done") or 0), total=int(progress.get("total") or 0),
+            config_path=out_dir / config_name,
+            progress_path=out_dir / "progress.json",
+            log_path=out_dir / "task.log",
+        )
+        self._load_result(task)
+        if task.result is None:
+            return None
+        if (out_dir / "report.html").is_file():
+            task.report_path = out_dir / "report.html"
+        with self._lock:
+            self._tasks[task_id] = task
         return task
 
     def get_typed(self, task_id: str, kind: str) -> AsyncTask:
@@ -1019,6 +1055,63 @@ class TaskManager:
         if task.kind != kind:
             raise KeyError(task_id)
         return task
+
+    def history(self, kind: str = "tournament", limit: int = 20) -> list[dict[str, Any]]:
+        """扫描 results/ 下已完成的任务，供服务重启后从页面载入历史结果。"""
+        prefix = {"tournament": "t_", "training": "r_", "bugfind": "b_"}.get(kind)
+        if prefix is None:
+            return []
+        config_names = {
+            "tournament": ("tournament_config.json", "config.json"),
+            "training": ("training_config.json", "config.json"),
+            "bugfind": ("bugfind_config.json", "config.json"),
+        }[kind]
+        candidates: list[tuple[float, Path, dict[str, Any]]] = []
+        try:
+            children = list(self.results_dir.iterdir())
+        except OSError:
+            return []
+        for out_dir in children:
+            if not out_dir.is_dir() or not out_dir.name.startswith(prefix):
+                continue
+            progress_path = out_dir / "progress.json"
+            if not progress_path.is_file():
+                continue
+            progress = _read_json(progress_path)
+            if str(progress.get("status") or "") != "done":
+                continue
+            try:
+                mtime = out_dir.stat().st_mtime
+            except OSError:
+                mtime = 0.0
+            candidates.append((mtime, out_dir, progress))
+        candidates.sort(key=lambda item: item[0], reverse=True)
+        entries: list[dict[str, Any]] = []
+        for mtime, out_dir, progress in candidates[: max(1, int(limit))]:
+            config: dict[str, Any] = {}
+            for name in config_names:
+                config_path = out_dir / name
+                if config_path.is_file():
+                    config = _read_json(config_path)
+                    if config:
+                        break
+            strategies = config.get("strategies") or config.get("trainers") or []
+            names = [str(item.get("display_name") or item.get("id") or "")
+                     for item in strategies if isinstance(item, dict)]
+            rules = config.get("rules") if isinstance(config.get("rules"), dict) else {}
+            entries.append({
+                "task_id": out_dir.name,
+                "kind": kind,
+                "status": "done",
+                "done": int(progress.get("done") or 0),
+                "total": int(progress.get("total") or 0),
+                "finished_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)),
+                "strategy_count": len(strategies),
+                "strategy_names": names[:5],
+                "rounds": rules.get("rounds"),
+                "has_report": (out_dir / "report.html").is_file(),
+            })
+        return entries
 
     def status_dict(self, task: AsyncTask) -> dict[str, Any]:
         """``GET /api/tournament/<id>`` / ``GET /api/bugfind/<id>`` 响应体（冻结形状）。"""

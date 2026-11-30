@@ -500,6 +500,11 @@ POST /api/session/<id>/export
 ### 6.2 进度与结果
 
 ```http
+GET /api/tournament/history?limit=20
+→ 200 {"tasks": [{"task_id": "t_…", "status": "done", "done": 114000,
+                  "total": 114000, "strategy_count": 20, "rounds": 5,
+                  "finished_at": "…", "has_report": true}, …]}   // 服务重启后可载入
+
 GET /api/tournament/<id>
 → 200 {
   "tournament_id": "t_…",

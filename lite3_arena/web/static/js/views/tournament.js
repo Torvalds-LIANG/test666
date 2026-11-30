@@ -102,6 +102,10 @@ export class TournamentView {
                 <button class="btn btn-primary" id="t-start">${icon('play', 13)} 开始锦标赛</button>
                 <button class="btn btn-ghost" id="t-cancel" disabled>取消</button>
               </div>
+              <div class="field" style="margin-top:4px">
+                <span>历史结果（服务重启后可载入）</span>
+                <select class="input" id="t-history"><option value="">加载中…</option></select>
+              </div>
             </div>
           </section>
         </aside>
@@ -119,6 +123,7 @@ export class TournamentView {
       results: $('#t-results', root),
       start: $('#t-start', root),
       cancel: $('#t-cancel', root),
+      history: $('#t-history', root),
     };
 
     this.renderPicker(strategies);
@@ -128,6 +133,13 @@ export class TournamentView {
     this.renderProgress();
     if (this.task?.result) this.renderResults();
     else if (this.task) this.renderProgress();
+    this.loadHistory();
+    try {
+      const autoTask = new URLSearchParams(location.search).get('task');
+      if (autoTask) this.loadHistorical(autoTask);
+    } catch (err) {
+      console.warn('[lite3-arena] task 参数解析失败', err);
+    }
 
     if (state.mode === 'mock' && !this.task && !this.autoDemoStarted) {
       this.autoDemoStarted = true;
@@ -146,9 +158,50 @@ export class TournamentView {
     this._active = false;
   }
 
+  async loadHistory() {
+    const select = this.els.history;
+    if (!select) return;
+    try {
+      const data = await api.tournamentHistory(20);
+      const tasks = data.tasks || [];
+      select.innerHTML = '<option value="">最近完成的锦标赛…</option>' + tasks
+        .map((t) => {
+          const rounds = t.rounds ? ` · ${t.rounds} 回合` : '';
+          return `<option value="${esc(t.task_id)}">${esc(t.task_id)} · ${esc(t.done)} 场 · ${esc(t.strategy_count)} 策略${esc(rounds)}</option>`;
+        })
+        .join('');
+    } catch (err) {
+      select.innerHTML = '<option value="">历史列表不可用</option>';
+      console.warn('[lite3-arena] 读取历史锦标赛失败', err);
+    }
+  }
+
+  async loadHistorical(taskId) {
+    try {
+      toast(`正在载入历史结果 ${taskId}…`, 'info', 1800);
+      const st = await api.tournamentStatus(taskId);
+      this.task = {
+        id: taskId,
+        status: st.status,
+        progress: st.progress,
+        result: st.result,
+        reportUrl: st.report_url,
+        error: st.error,
+      };
+      this.renderProgress();
+      if (this.task.result) this.renderResults();
+      if (st.status === 'done') toast(`已载入 ${taskId}（${st.progress?.done || 0} 场）`, 'success');
+    } catch (err) {
+      toast(`载入历史结果失败：${err.message}`, 'error');
+    }
+  }
+
   bind(root) {
     $('#t-start', root)?.addEventListener('click', () => this.startTournament({}));
     $('#t-cancel', root)?.addEventListener('click', () => this.cancelTournament());
+    $('#t-history', root)?.addEventListener('change', (ev) => {
+      if (ev.target.value) this.loadHistorical(ev.target.value);
+    });
     $('#t-seeds', root)?.addEventListener('change', (ev) => {
       state.tournament.seedsPerPair = Math.max(1, Math.min(1000, Number(ev.target.value) || 1));
       saveTournamentConfig(state.tournament);

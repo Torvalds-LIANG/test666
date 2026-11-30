@@ -890,6 +890,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not segments:
             self._require(eff, ("POST",), method)
             return self._api_tournament_create()
+        if segments == ["history"]:
+            self._require(eff, ("GET",), method)
+            return self._api_tournament_history(query)
         task_id = segments[0]
         if len(segments) == 1:
             self._require(eff, ("GET",), method)
@@ -1502,6 +1505,15 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _api_tournament_get(self, task_id: str) -> None:
         task = self._get_tournament(task_id)
         return self._send_json(200, self.app.tasks.status_dict(task))
+
+    def _api_tournament_history(self, query: str) -> None:
+        args = self._query_args(query)
+        try:
+            limit = int(args.get("limit") or 20)
+        except (TypeError, ValueError):
+            limit = 20
+        limit = max(1, min(100, limit))
+        return self._send_json(200, {"tasks": self.app.tasks.history("tournament", limit)})
 
     def _api_tournament_cancel(self, task_id: str) -> None:
         self._get_tournament(task_id)

@@ -778,3 +778,61 @@ def test_web_result_trims_huge_match_lists():
 
     small = {"matches": [{"index": 0}], "ratings": {"a": {}}}
     assert _web_result(small) is small
+
+
+def test_historical_done_task_is_recovered_from_disk(tmp_path: Path):
+    results = tmp_path / "results"
+    task_id = "t_20260101_000000_abcdef"
+    out = results / task_id
+    out.mkdir(parents=True)
+    (out / "progress.json").write_text(json.dumps(
+        {"done": 3, "total": 3, "status": "done", "error": None}), encoding="utf-8")
+    payload = {
+        "schema_version": "lite3arena.tournament.v1",
+        "config": {"tournament_id": task_id, "strategies": [], "total_matches": 3},
+        "matches": [{"index": 1}, {"index": 2}, {"index": 3}],
+        "ratings": {"a": {"elo": 1200.0, "matches": 3}},
+        "matrix": {},
+        "per_strategy": {},
+        "replay_ids": [],
+        "elapsed_s": 1.5,
+    }
+    (out / "result.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    (out / "report.html").write_text("<!DOCTYPE html><html>历史报告</html>", encoding="utf-8")
+
+    manager = TaskManager(results_dir=results)
+    try:
+        task = manager.get(task_id)
+        assert task.status == "done" and task.kind == "tournament"
+        status = manager.status_dict(task)
+        assert status["tournament_id"] == task_id
+        assert len(status["result"]["matches"]) == 3
+        assert manager.report_file(task_id).read_text(encoding="utf-8") == "<!DOCTYPE html><html>历史报告</html>"
+        assert manager.export_file(task_id, "json") == out / "result.json"
+    finally:
+        manager.close()
+
+
+def test_task_history_lists_completed_runs(tmp_path: Path):
+    results = tmp_path / "results"
+    done = results / "t_20260101_000000_done"
+    running = results / "t_20260101_000001_running"
+    for out, status in ((done, "done"), (running, "running")):
+        out.mkdir(parents=True)
+        (out / "progress.json").write_text(json.dumps(
+            {"done": 3, "total": 3, "status": status}), encoding="utf-8")
+    (done / "tournament_config.json").write_text(json.dumps({
+        "strategies": [{"id": "a", "display_name": "陪练A"},
+                       {"id": "b", "display_name": "陪练B"}],
+        "rules": {"rounds": 5},
+    }, ensure_ascii=False), encoding="utf-8")
+    manager = TaskManager(results_dir=results)
+    try:
+        tasks = manager.history("tournament")
+        assert [t["task_id"] for t in tasks] == ["t_20260101_000000_done"]
+        assert tasks[0]["strategy_count"] == 2
+        assert tasks[0]["strategy_names"] == ["陪练A", "陪练B"]
+        assert tasks[0]["rounds"] == 5
+        assert tasks[0]["done"] == 3
+    finally:
+        manager.close()
